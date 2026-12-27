@@ -11,9 +11,11 @@ extern void cuQuit(void);
 - (void)open:(id)sender { cuShowDashboard(); }
 - (void)quit:(id)sender { cuQuit(); }
 - (void)install {
-    self.item = [NSStatusBar.systemStatusBar statusItemWithLength:NSSquareStatusItemLength];
+    self.item = [NSStatusBar.systemStatusBar statusItemWithLength:NSVariableStatusItemLength];
     NSStatusBarButton *button = self.item.button;
     button.image = [NSImage imageWithSystemSymbolName:@"chart.bar.fill" accessibilityDescription:@"CodexUsage"];
+    button.imagePosition = NSImageRight;
+    button.font = [NSFont monospacedDigitSystemFontOfSize:13 weight:NSFontWeightMedium];
     button.accessibilityLabel = @"CodexUsage 今日用量";
     button.toolTip = @"CodexUsage";
     NSMenu *menu = [[NSMenu alloc] initWithTitle:@"CodexUsage"];
@@ -45,11 +47,15 @@ void cuInstall(void) {
         [status install];
     });
 }
-void cuSetTotal(const char *value) {
+void cuSetTotal(const char *value, const char *compact) {
     @autoreleasepool {
         NSString *text = [NSString stringWithUTF8String:value];
+        NSString *shortText = [NSString stringWithUTF8String:compact];
         dispatch_async(dispatch_get_main_queue(), ^{
             status.number.stringValue = text;
+            NSStatusBarButton *button = status.item.button;
+            if (![button.title isEqualToString:shortText]) button.title = shortText;
+            button.accessibilityLabel = [@"CodexUsage 今日 Token 用量 " stringByAppendingString:text];
         });
     }
 }

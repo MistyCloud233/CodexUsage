@@ -6,7 +6,7 @@ package tray
 #include <stdlib.h>
 void cuInstall(void);
 void cuRemove(void);
-void cuSetTotal(const char *value);
+void cuSetTotal(const char *value, const char *compact);
 */
 import "C"
 
@@ -21,7 +21,7 @@ func cuShowDashboard() { go showDashboard() }
 //export cuQuit
 func cuQuit() { go quitApp() }
 
-func install(_ []byte, updates <-chan string, show, quit func()) func() {
+func install(_ []byte, updates <-chan counter, show, quit func()) func() {
 	showDashboard, quitApp = show, quit
 	C.cuInstall()
 	stop := make(chan struct{})
@@ -31,8 +31,10 @@ func install(_ []byte, updates <-chan string, show, quit func()) func() {
 			case <-stop:
 				return
 			case text := <-updates:
-				ptr := C.CString(text)
-				C.cuSetTotal(ptr)
+				ptr := C.CString(text.full)
+				brief := C.CString(text.short)
+				C.cuSetTotal(ptr, brief)
+				C.free(unsafe.Pointer(brief))
 				C.free(unsafe.Pointer(ptr))
 			}
 		}
