@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>CodexUsage</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <div class="wrap toolbar">
+    <h1>CodexUsage</h1>
+    <div class="period" role="group" aria-label="查看时段">
+      <button id="prevPeriod" disabled aria-label="上一时段" title="上一时段"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></svg></button>
+      <button id="dateButton" popovertarget="dates" aria-haspopup="dialog" disabled>
+        <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="16" rx="3"/><path d="M8 3v4m8-4v4M4 10h16"/></svg>
+        <span id="periodName">近 7 天</span><span id="periodText"></span>
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+      <button id="nextPeriod" disabled aria-label="下一时段" title="下一时段"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></svg></button>
+    </div>
+    <div class="sync">
+      <time id="stamp">正在读取本机用量</time>
+      <button id="refresh" aria-label="刷新用量">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8.2 8.2 0 0 0-14-4L3.5 9M3.5 3.5V9H9M4 14a8.2 8.2 0 0 0 14 4l2.5-3M20.5 20.5V15H15"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+<div class="wrap">
+  <div role="status" class="sr" id="feedback"></div>
+  <div role="alert" id="notice" hidden></div>
+  <section id="intro" role="status">
+    <h2 id="introTitle">正在读取本机用量</h2>
+    <p id="introBody">首次打开需要整理本机的 Codex 日志。</p>
+    <button id="tryAgain" hidden>重新读取</button>
+  </section>
+  <noscript>请启用 JavaScript 以查看本机用量。</noscript>
+  <main id="dashboard" hidden>
+    <div class="overview">
+      <section class="trend" aria-labelledby="usageTitle">
+        <div class="headline">
+          <div>
+            <h2 id="usageTitle">Token 用量</h2>
+            <div class="metric"><strong id="tokenTotal"></strong><span id="delta"></span></div>
+          </div>
+          <div id="legend"></div>
+        </div>
+        <div id="chart">
+          <div id="ticks" aria-hidden="true"></div>
+          <div id="columns" role="group" aria-label="按时段查看用量"></div>
+          <div id="tip" aria-hidden="true" hidden></div>
+        </div>
+      </section>
+      <section class="fees" aria-labelledby="feeTitle">
+        <div class="section-head">
+          <h2 id="feeTitle">API 估算费用</h2>
+          <button id="priceButton" class="plain" aria-haspopup="dialog">计价明细<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m8 5 5 5-5 5"/></svg></button>
+        </div>
+        <div class="metric"><strong id="amount"></strong></div>
+        <table class="charges">
+          <caption class="sr">按 OpenAI API 标准单价估算的分项费用</caption>
+          <thead><tr><th scope="col">类别</th><th scope="col">Token</th><th scope="col">费用</th></tr></thead>
+          <tbody id="parts"></tbody>
+        </table>
+        <div class="cache"><span>输入缓存命中率</span><span id="hit"></span></div>
+        <p id="unpriced" hidden></p>
+      </section>
+    </div>
+    <section class="breakdown" aria-label="用量分布">
+      <div class="break-head">
+        <div class="switch" role="group" aria-label="用量分组">
+          <button data-group="projects" aria-pressed="true">项目用量</button>
+          <button data-group="models" aria-pressed="false">模型用量</button>
+        </div>
+        <button class="reset" id="selection" hidden></button>
+      </div>
+      <table class="ranks">
+        <caption id="tableTitle" class="sr"></caption>
+        <thead><tr>
+          <th scope="col" id="nameCol">项目</th>
+          <th scope="col" class="share">用量占比</th>
+          <th scope="col" class="requests">请求次数</th>
+          <th scope="col">Token</th>
+          <th scope="col">估算费用</th>
+        </tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <div id="empty" hidden>这段时间没有用量记录。</div>
+      <button id="more" class="plain" aria-controls="rows" hidden></button>
+    </section>
+  </main>
+</div>
+<div id="dates" popover="auto" role="dialog" aria-label="选择日期和时间">
+  <div class="picker">
+    <div class="quick" role="group" aria-label="常用时段">
+      <button data-range="today">今天</button>
+      <button data-range="yesterday">昨天</button>
+      <button data-range="1h">近 1 小时</button>
+      <button data-range="24h">近 24 小时</button>
+      <button data-range="7">近 7 天</button>
+      <button data-range="30">近 30 天</button>
+      <button data-range="week">本周</button>
+      <button data-range="month">本月</button>
+      <button data-range="history">全部记录</button>
+    </div>
+    <form id="dateForm" novalidate>
+      <calendar-range id="calendar" locale="zh-CN" first-day-of-week="1">
+        <svg slot="previous" aria-label="上个月" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></svg>
+        <calendar-heading slot="heading" month="long" year="numeric"></calendar-heading>
+        <svg slot="next" aria-label="下个月" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></svg>
+        <calendar-month></calendar-month>
+      </calendar-range>
+      <div class="bounds">
+        <label>开始时间<span><output id="fromDay"></output><input type="time" id="fromTime" lang="en-GB" aria-label="开始时间" required></span></label>
+        <label>结束时间<span><output id="toDay"></output><input type="time" id="toTime" lang="en-GB" aria-label="结束时间" required></span></label>
+      </div>
+      <p id="invalid" role="alert" hidden></p>
+      <div class="actions">
+        <button id="fullDays" type="button">全天</button>
+        <button id="cancelDate" type="button">取消</button>
+        <button class="primary" type="submit">应用</button>
+      </div>
+    </form>
+  </div>
+</div>
+<dialog id="prices" aria-labelledby="priceTitle">
+  <div class="section-head">
+    <h2 id="priceTitle">计价明细</h2>
+    <button id="closePrice" class="close" aria-label="关闭计价明细"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button>
+  </div>
+  <p id="estimateNote"></p>
+  <table>
+    <caption>每百万 Token 的美元单价</caption>
+    <thead><tr><th scope="col">模型</th><th scope="col">未缓存输入</th><th scope="col">缓存读取</th><th scope="col">输出</th></tr></thead>
+    <tbody id="priceRows"></tbody>
+  </table>
+  <p id="adjust"></p>
+  <p id="coverage"></p>
+</dialog>
+<script type="module" src="/cally.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

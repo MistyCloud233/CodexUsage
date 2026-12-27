@@ -1,0 +1,33 @@
+name: Desktop checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: go mod verify
+      - run: go test ./...
+      - name: Windows WebView2
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          go build -trimpath -tags "desktop,production,smoke" -o smoke.exe .
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          .\smoke.exe
+      - name: macOS WebKit
+        if: runner.os == 'macOS'
+        run: |
+          go build -trimpath -tags 'desktop,production,smoke' -ldflags="-extldflags '-framework UniformTypeIdentifiers'" -o smoke .
+          ./smoke

@@ -1,0 +1,114 @@
+package main
+
+import (
+	"context"
+	"embed"
+	"encoding/json"
+	"fmt"
+	"io/fs"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/MistyCloud233/CodexUsage/internal/usage"
+	"github.com/wailsapp/wails/v2"
+	"github.com/wailsapp/wails/v2/pkg/options"
+	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
+	"github.com/wailsapp/wails/v2/pkg/options/mac"
+	"github.com/wailsapp/wails/v2/pkg/options/windows"
+	"github.com/wailsapp/wails/v2/pkg/runtime"
+)
+
+// The explicit file list is the complete set of web resources in a build.
+//
+//go:embed web/index.html web/style.css web/app.js web/cally.js web/pricing.json web/NOTICE.txt
+var files embed.FS
+
+var version = "0.1.0"
+
+func codexHome() string {
+	if root := os.Getenv("CODEX_HOME"); root != "" {
+		if strings.HasPrefix(root, "~/") || strings.HasPrefix(root, "~\\") {
+			if home, err := os.UserHomeDir(); err == nil {
+				return filepath.Join(home, root[2:])
+			}
+		}
+		if abs, err := filepath.Abs(root); err == nil {
+			return abs
+		}
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(home, ".codex")
+}
+
+func refreshHandler(root, cache string) http.Handler {
+	store := usage.New(root, cache)
+	prices, _ := files.ReadFile("web/pricing.json")
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/refresh" || r.Method != http.MethodPost || r.Header.Get("X-CodexUsage") != "local" {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		if root == "" {
+			http.Error(w, "{}", http.StatusServiceUnavailable)
+			return
+		}
+		report, err := store.Read()
+		if err != nil {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_ = json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
+			return
+		}
+		report.Pricing = prices
+		_ = json.NewEncoder(w).Encode(report)
+	})
+}
+
+// The desktop runtime serves embedded assets inside the webview, without a TCP listener.
+func desktop(root, cache string) *options.App {
+	assets, _ := fs.Sub(files, "web")
+	var appContext context.Context
+	win := &windows.Options{}
+	if cache != "" {
+		win.WebviewUserDataPath = filepath.Join(cache, "WebView2")
+	}
+	return &options.App{
+		Title: "CodexUsage", Width: 1180, Height: 870, MinWidth: 620, MinHeight: 560,
+		AssetServer: &assetserver.Options{Assets: assets, Handler: refreshHandler(root, cache)},
+		OnStartup:   func(ctx context.Context) { appContext = ctx },
+		Mac:         &mac.Options{About: &mac.AboutInfo{Title: "CodexUsage " + version, Message: "本机 Codex 用量统计\n基于 CodexScope 开发"}},
+		Windows:     win,
+		SingleInstanceLock: &options.SingleInstanceLock{UniqueId: "com.mistycloud233.codexusage", OnSecondInstanceLaunch: func(_ options.SecondInstanceData) {
+			if appContext != nil {
+				runtime.WindowUnminimise(appContext)
+				runtime.WindowShow(appContext)
+			}
+		}},
+	}
+}
+
+func main() {
+	cache, err := os.UserCacheDir()
+	if err == nil {
+		cache = filepath.Join(cache, "CodexUsage")
+	} else {
+		cache = ""
+	}
+	opts := desktop(codexHome(), cache)
+	if configureTest != nil {
+		configureTest(opts)
+	}
+	if err := wails.Run(opts); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+
+// Only linked by the native integration test build.
+var configureTest func(*options.App)

@@ -1,0 +1,146 @@
+{
+  "asOf": "2026-12-27",
+  "currency": "USD",
+  "rules": [
+    {
+      "label": "gpt-6.3-astra",
+      "patterns": [
+        "gpt-6.3-astra"
+      ],
+      "input": 8,
+      "cached": 0.4,
+      "output": 40,
+      "longContext": true
+    },
+    {
+      "label": "gpt-6.2-sol",
+      "patterns": [
+        "gpt-6.2-sol"
+      ],
+      "input": 2,
+      "cached": 0.1,
+      "output": 10,
+      "longContext": true
+    },
+    {
+      "label": "gpt-6.2-astra",
+      "patterns": [
+        "gpt-6.2-astra"
+      ],
+      "input": 8,
+      "cached": 0.4,
+      "output": 40,
+      "longContext": true
+    },
+    {
+      "label": "gpt-6.1-sol",
+      "patterns": [
+        "gpt-6.1-sol"
+      ],
+      "input": 2,
+      "cached": 0.1,
+      "output": 10,
+      "longContext": true
+    },
+    {
+      "label": "gpt-6-sol",
+      "patterns": [
+        "gpt-6-sol"
+      ],
+      "input": 2,
+      "cached": 0.2,
+      "output": 10,
+      "longContext": true
+    },
+    {
+      "label": "gpt-6-luna",
+      "patterns": [
+        "gpt-6-luna"
+      ],
+      "input": 0.1,
+      "cached": 0.01,
+      "output": 0.5,
+      "longContext": true
+    },
+    {
+      "label": "gpt-6-astra",
+      "patterns": [
+        "gpt-6-astra"
+      ],
+      "input": 10,
+      "cached": 1,
+      "output": 50,
+      "longContext": true
+    },
+    {
+      "label": "gpt-5.6-terra",
+      "patterns": [
+        "gpt-5.6-terra"
+      ],
+      "input": 2,
+      "cached": 0.2,
+      "output": 12,
+      "longContext": true
+    },
+    {
+      "label": "gpt-5.6-sol",
+      "patterns": [
+        "gpt-5.6-sol"
+      ],
+      "input": 5,
+      "cached": 0.5,
+      "output": 30,
+      "longContext": true
+    },
+    {
+      "label": "gpt-5.6-luna",
+      "patterns": [
+        "gpt-5.6-luna"
+      ],
+      "input": 0.2,
+      "cached": 0.02,
+      "output": 1.2,
+      "longContext": true
+    },
+    {
+      "label": "gpt-5.5",
+      "patterns": [
+        "gpt-5.5"
+      ],
+      "input": 5,
+      "cached": 0.5,
+      "output": 30,
+      "longContext": true
+    },
+    {
+      "label": "gpt-5.4",
+      "patterns": [
+        "gpt-5.4"
+      ],
+      "input": 2.5,
+      "cached": 0.25,
+      "output": 15,
+      "longContext": true
+    },
+    {
+      "label": "gpt-5.3-codex",
+      "patterns": [
+        "gpt-5.3-codex"
+      ],
+      "input": 1.75,
+      "cached": 0.175,
+      "output": 14,
+      "longContext": false
+    },
+    {
+      "label": "gpt-5.2-codex",
+      "patterns": [
+        "gpt-5.2-codex"
+      ],
+      "input": 1.75,
+      "cached": 0.175,
+      "output": 14,
+      "longContext": false
+    }
+  ]
+}

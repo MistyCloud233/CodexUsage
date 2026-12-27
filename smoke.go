@@ -1,0 +1,90 @@
+//go:build smoke
+
+package main
+
+import (
+	"bytes"
+	"fmt"
+	"net/http"
+	"os"
+	"path/filepath"
+	"time"
+
+	"github.com/wailsapp/wails/v2/pkg/options"
+)
+
+// A separate native test build. No developer logs or test hooks ship.
+func init() {
+	configureTest = func(o *options.App) {
+		root, err := os.MkdirTemp("", "usage-check")
+		if err != nil {
+			panic(err)
+		}
+		if err = os.MkdirAll(filepath.Join(root, "sessions"), 0700); err != nil {
+			panic(err)
+		}
+		test := desktop(root, filepath.Join(root, "cache"))
+		*o = *test
+		o.SingleInstanceLock = nil
+		o.StartHidden = true
+		finish := func(code int, msg string) {
+			fmt.Println(msg)
+			os.RemoveAll(root)
+			os.Exit(code)
+		}
+		time.AfterFunc(50*time.Second, func() { finish(1, "Webview did not report results") })
+		o.AssetServer.Middleware = func(next http.Handler) http.Handler {
+			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch r.URL.Path {
+				case "/", "/index.html":
+					body, _ := files.ReadFile("web/index.html")
+					w.Header().Set("Content-Type", "text/html; charset=utf-8")
+					w.Write(bytes.Replace(body, []byte("</head>"), []byte("<script src=\"/probe.js\"></script></head>"), 1))
+				case "/probe.js":
+					w.Header().Set("Content-Type", "text/javascript")
+					w.Write([]byte(probe))
+				case "/fixture":
+					data := fmt.Sprintf("{\"type\":\"session_meta\",\"payload\":{\"id\":\"demo\",\"cwd\":\"/test/Example\"}}\n{\"type\":\"turn_context\",\"payload\":{\"model\":\"gpt-5.4\"}}\n{\"timestamp\":%q,\"type\":\"event_msg\",\"payload\":{\"type\":\"token_count\",\"info\":{\"last_token_usage\":{\"total_tokens\":457,\"input_tokens\":420,\"cached_input_tokens\":200,\"output_tokens\":37}}}}\n", time.Now().UTC().Format(time.RFC3339Nano))
+					err := os.WriteFile(filepath.Join(root, "sessions", "example.jsonl"), []byte(data), 0600)
+					if err != nil {
+						finish(1, "fixture failed")
+					}
+					fmt.Fprint(w, "ready")
+				case "/passed":
+					finish(0, "PASS native start, no logs, refresh, local totals, calendar, switch, costs")
+				case "/failed":
+					finish(1, "Webview error: "+r.URL.Query().Get("reason"))
+				default:
+					next.ServeHTTP(w, r)
+				}
+			})
+		}
+	}
+}
+
+const probe = `
+const fail = what => fetch('/failed?reason='+encodeURIComponent(what));
+window.addEventListener('error',e=>fail(e.message));
+window.addEventListener('unhandledrejection',e=>fail(String(e.reason)));
+window.addEventListener('load',async()=>{
+ const id=s=>document.getElementById(s);
+ async function until(test,tag){
+  for(let i=0;i<100;i++){if(test())return;await new Promise(resolve=>setTimeout(resolve,100))}
+  throw Error(tag+' '+id('notice').textContent+' '+id('introTitle').textContent)
+ }
+ await until(()=>!id('tryAgain').hidden && id('introTitle').textContent.includes('没有找到'),'empty');
+ await fetch('/fixture');
+ id('tryAgain').click();
+ await until(()=>!id('dashboard').hidden && !id('refresh').disabled,'refresh');
+ if(!id('rows').textContent.includes('Example')||id('tokenTotal').textContent!=='457')throw Error('project total');
+ id('dateButton').click();
+ await until(()=>id('dates').offsetHeight>0 && document.querySelector('calendar-month').shadowRoot?.querySelector('button'),'calendar');
+ document.querySelector('[data-range="history"]').click();
+ document.querySelector('[data-group="models"]').click();
+ if(!id('rows').textContent.includes('gpt-5.4')||!id('amount').textContent.includes('$'))throw Error('model cost');
+ id('refresh').click();
+ await until(()=>!id('refresh').disabled,'second refresh');
+ if(!id('rows').textContent.includes('gpt-5.4')||id('tokenTotal').textContent!=='457')throw Error('retention');
+ await fetch('/passed');
+});
+`

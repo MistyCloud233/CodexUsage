@@ -1,0 +1,13 @@
+.DS_Store
+/dist/
+/build/
+/tmp/
+*.app/
+*.exe
+*.zip
+*.dmg
+*.jsonl*
+*.sqlite*
+*.gob
+*.syso
+.env*
