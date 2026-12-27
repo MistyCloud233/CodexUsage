@@ -3,19 +3,47 @@
 extern void cuShowDashboard(void);
 extern void cuQuit(void);
 
+// Keep the menu bar footprint fixed even when the counter changes units.
+static NSImage *usageIcon(NSString *value) {
+    const CGFloat side = 18;
+    NSFont *font = [NSFont fontWithName:@"DINAlternate-Bold" size:8] ?:
+        [NSFont monospacedDigitSystemFontOfSize:8 weight:NSFontWeightSemibold];
+    NSDictionary *style = @{NSFontAttributeName: font, NSForegroundColorAttributeName: NSColor.blackColor};
+    CGFloat width = [value sizeWithAttributes:style].width;
+    NSImage *icon = [NSImage imageWithSize:NSMakeSize(side, side) flipped:NO drawingHandler:^BOOL(NSRect rect) {
+        // Center short values and fit just the width of longer ones, such as 508.7M.
+        [NSGraphicsContext saveGraphicsState];
+        NSAffineTransform *text = [NSAffineTransform transform];
+        [text translateXBy:MAX(0, (side - width) / 2) yBy:side - 6.5 + font.descender];
+        if (width > side) [text scaleXBy:side / width yBy:1];
+        [text concat];
+        [value drawAtPoint:NSZeroPoint withAttributes:style];
+        [NSGraphicsContext restoreGraphicsState];
+
+        [NSColor.blackColor setFill];
+        for (int i = 0; i < 3; i++) {
+            NSRect bar = NSMakeRect(i * 6.5, 0, 5, 5.5 + i * 2);
+            [[NSBezierPath bezierPathWithRoundedRect:bar xRadius:1.25 yRadius:1.25] fill];
+        }
+        return YES;
+    }];
+    icon.template = YES;
+    return icon;
+}
+
 @interface CUStatus : NSObject
 @property(nonatomic,strong) NSStatusItem *item;
 @property(nonatomic,strong) NSTextField *number;
+@property(nonatomic,copy) NSString *brief;
 @end
 @implementation CUStatus
 - (void)open:(id)sender { cuShowDashboard(); }
 - (void)quit:(id)sender { cuQuit(); }
 - (void)install {
-    self.item = [NSStatusBar.systemStatusBar statusItemWithLength:NSVariableStatusItemLength];
+    self.item = [NSStatusBar.systemStatusBar statusItemWithLength:NSSquareStatusItemLength];
     NSStatusBarButton *button = self.item.button;
-    button.image = [NSImage imageWithSystemSymbolName:@"chart.bar.fill" accessibilityDescription:@"CodexUsage"];
-    button.imagePosition = NSImageRight;
-    button.font = [NSFont monospacedDigitSystemFontOfSize:13 weight:NSFontWeightMedium];
+    button.imagePosition = NSImageOnly;
+    button.image = usageIcon(@"—");
     button.accessibilityLabel = @"CodexUsage 今日用量";
     button.toolTip = @"CodexUsage";
     NSMenu *menu = [[NSMenu alloc] initWithTitle:@"CodexUsage"];
@@ -54,7 +82,10 @@ void cuSetTotal(const char *value, const char *compact) {
         dispatch_async(dispatch_get_main_queue(), ^{
             status.number.stringValue = text;
             NSStatusBarButton *button = status.item.button;
-            if (![button.title isEqualToString:shortText]) button.title = shortText;
+            if (![status.brief isEqualToString:shortText]) {
+                status.brief = shortText;
+                button.image = usageIcon(shortText);
+            }
             button.accessibilityLabel = [@"CodexUsage 今日 Token 用量 " stringByAppendingString:text];
         });
     }

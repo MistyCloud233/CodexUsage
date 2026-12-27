@@ -31,7 +31,7 @@ var files embed.FS
 //go:embed assets/app.ico
 var trayIcon []byte
 
-var version = "0.3.0"
+var version = "0.3.1"
 
 func codexHome() string {
 	if root := os.Getenv("CODEX_HOME"); root != "" {
