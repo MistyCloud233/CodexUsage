@@ -1,5 +1,14 @@
 name: Desktop checks
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+    branches: [main]
+    paths:
+      - '**.go'
+      - 'go.mod'
+      - 'go.sum'
+      - 'web/**'
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:

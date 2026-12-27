@@ -1,11 +1,59 @@
 # CodexUsage
 
-在 Mac 和 Windows 上查看本机 Codex 的 Token 用量、项目分布和 API 估算费用。所有统计都在本机完成。
+在自己的电脑上查看 Codex 用了多少 Token、哪些项目用得最多，以及按 API 标准单价估算的费用。打开应用即可读取本机记录，无需登录、API Key 或命令行。
 
-[下载桌面应用](https://github.com/MistyCloud233/CodexUsage/releases/latest)
+## 下载
 
-首次打开时，应用会读取本机的 Codex 会话和归档日志，包括压缩日志。点击右上角的刷新图标即可更新用量。点击顶部日期可以切换时间范围，点击图中的柱子可以查看对应时段的项目和模型。
+| 系统 | 安装包 | 打开方式 |
+| --- | --- | --- |
+| macOS 14 及以上，Apple 芯片和 Intel 通用 | [下载 DMG](https://github.com/MistyCloud233/CodexUsage/releases/latest/download/CodexUsage-macOS-universal.dmg) 或 [下载 ZIP](https://github.com/MistyCloud233/CodexUsage/releases/latest/download/CodexUsage-macOS-universal.zip) | 打开 DMG，将 CodexUsage 拖入「应用程序」，然后双击打开。也可以解压 ZIP 后打开应用。 |
+| Windows 10 / 11，Intel 或 AMD 处理器 | [下载 x64 版](https://github.com/MistyCloud233/CodexUsage/releases/latest/download/CodexUsage-Windows-x64.exe) | 双击 EXE 运行 |
+| Windows 11，ARM 处理器 | [下载 ARM64 版](https://github.com/MistyCloud233/CodexUsage/releases/latest/download/CodexUsage-Windows-arm64.exe) | 双击 EXE 运行。此版本尚未在 ARM 设备上实测。 |
 
-费用按内置的 OpenAI API 单价估算，实际订阅费用以账单为准。缺少单价或用量明细的 Token 仍计入用量，未计入费用。
+[查看发布说明和 SHA-256 校验值](https://github.com/MistyCloud233/CodexUsage/releases/latest)
 
-本项目基于 [CodexScope](https://github.com/JUk1-GH/CodexScope) 的用量统计逻辑开发，使用 [Wails](https://github.com/wailsapp/wails) 和 [Cally](https://github.com/WickyNilliams/cally)。详见 [MIT 许可](LICENSE) 和 [第三方许可](web/NOTICE.txt)。
+Mac 版采用本地签名，尚未获得 Apple 开发者 ID 签名和公证。Windows 版尚无发布者签名。首次运行可能会出现系统安全提示。请确认下载来源，遇到验证问题时参阅 [Apple 的说明](https://support.apple.com/zh-cn/guide/mac-help/mh40616/mac)。Windows 版使用 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)，缺少该组件时系统会提示安装。
+
+![CodexUsage 桌面应用的深色界面，展示一周用量、费用明细和项目分布](assets/preview.png)
+
+上图使用模拟数据。首次打开时，应用会读取当前用户的 Codex 日志。日志较多时，首次统计需要一些时间。
+
+## 查看用量
+
+点击顶部日期，选择今天、昨天、近 1 小时、近 24 小时、近 7 天、近 30 天、本周、本月或全部记录。也可以在日历上点选起止日期，填入时间后点击「应用」。左右箭头切换相邻时段，日期按本机时区计算。
+
+点击图中的柱子，下方会列出对应时段的项目。可以切换到「模型用量」，也可以取消时段筛选，回到整个区间。右上角的刷新图标会更新日志，保留当前时间范围和分组。
+
+费用按[随应用提供的价格表](web/pricing.json)估算，实际订阅或 API 支出以账单为准。缓存读取已包含在输入量里，推理输出已包含在输出量里。缺少价格或计费明细时，Token 总量仍会保留，费用旁会注明未计价的数量。
+
+## 数据范围与隐私
+
+CodexUsage 在本机读取会话目录中的 JSONL 和 Zstandard 压缩日志。默认位置是 macOS 的 `~/.codex` 和 Windows 的 `%USERPROFILE%\.codex`。如果启动应用的环境设置了 `CODEX_HOME`，则使用该目录。应用会扫描 `sessions` 和 `archived_sessions`。
+
+统计仅覆盖这台电脑上有日志的会话。其他设备的用量、已删除的记录或未写入日志的调用无法计入。项目根据日志中的工作目录归类。未找到数据时，请先在本机完成一次 Codex 任务，再点击刷新。
+
+应用不需要启动本地网站，不会上传会话或用量数据。为了加快后续读取，应用会缓存 Token 数、时间、模型、项目名和用于去重的标识摘要，不保存对话正文。缓存包含项目名，请勿公开分享。退出后可以删除以下目录，下一次打开时将重新生成缓存。
+
+| 系统 | 缓存目录 |
+| --- | --- |
+| macOS | `~/Library/Caches/CodexUsage` |
+| Windows | `%LOCALAPPDATA%\CodexUsage` |
+
+## 从源码构建
+
+安装 [go.mod](go.mod) 指定的 Go 工具链。Mac 通用版需要 macOS、Xcode 命令行工具和系统 SDK。Windows 版可在 Mac 上交叉编译，也可在 Windows 的 Git Bash 中构建。打包脚本使用 Bash，输出位于 dist 目录。
+
+```sh
+go mod verify
+go test ./...
+bash scripts/package.sh macos
+bash scripts/package.sh windows
+```
+
+[桌面测试](.github/workflows/test.yml)使用临时目录和模拟日志，覆盖首次启动、刷新、日期选择和项目与模型切换。测试构建使用独立编译标记，正式应用不包含模拟日志。
+
+## 致谢与许可
+
+用量计算沿用 [CodexScope v0.1.9](https://github.com/JUk1-GH/CodexScope/tree/v0.1.9) 的累计差值和快照去重逻辑，桌面窗口基于 [Wails](https://github.com/wailsapp/wails)，日历使用 [Cally](https://github.com/WickyNilliams/cally)。
+
+[MIT 许可](LICENSE) 和 [第三方许可](web/NOTICE.txt)
