@@ -187,7 +187,7 @@ function firstRecord(t){
   return lo;
 }
 function summarize(){
-  period=range();items=buckets(period);total=blank();previous=0;
+  period=range();items=buckets(period);total=blank();previous=blank();
   projectRows=new Map();modelRows=new Map();
   let index=0;
   const {a,b,shift}=period;
@@ -196,7 +196,7 @@ function summarize(){
       const r=doc.records[i], t=r[0]+doc.base+shift;
       if(t>b || ((preset==='24h'||preset==='1h') && t===b && offset===0))break;
       while(t>items[index].stop)index++;
-      previous+=r[7];items[index].prior+=r[7];
+      add(previous,r,priceRecord(r));items[index].prior+=r[7];
     }
   }
   index=0;
@@ -265,6 +265,19 @@ function displayNumber(node,text,animate){
     if(node.contains(tracks[0].track))node.textContent=text;
   });
 }
+function showChange(id,current,prior,label){
+  const node=$(id);
+  node.hidden=!period.compare || !total.requests || prior<=0 || current==null;
+  if(node.hidden)return;
+  const diff=current/prior-1;
+  const direction=Math.abs(diff)<1e-10?'flat':diff>0?'up':'down';
+  const explanation={up:'较上期增长',down:'较上期下降',flat:'较上期持平'}[direction];
+  const percent=direction==='flat'?'0.0%':pct(Math.abs(diff));
+  node.dataset.direction=direction;
+  node.querySelector('.explain').textContent=explanation;
+  node.querySelector('.percentage').textContent=percent;
+  node.setAttribute('aria-label',explanation+' '+percent+'，'+label);
+}
 function metrics(animate){
   const digits=count(total.tokens);
   const [value,suffix]=unit(total.tokens);
@@ -275,14 +288,8 @@ function metrics(animate){
   $('tokenTotal').classList.toggle('compact',!!suffix);
   $('tokenTotal').setAttribute('aria-label',digits+' Token');
   displayNumber($('tokenDigits'),digits,animate);
-  const delta=$('delta');
-  delta.replaceChildren();
-  if(period.compare && previous && total.requests){
-    const diff=total.tokens/previous-1;
-    const name=preset==='7'&&!offset?'较上周同期':preset==='today'&&!offset?'较昨日同期':preset==='24h'?'较前 24 小时':preset==='1h'?'较前 1 小时':'较上期';
-    delta.append(name+' ',el('b',diff===0?'持平':(diff>0?'+':'−')+pct(Math.abs(diff))));
-    delta.title='上期用量 '+count(previous)+' Token';
-  }else{delta.title='';}
+  showChange('delta',total.tokens,previous.tokens,'上期用量 '+count(previous.tokens)+' Token');
+  showChange('feeDelta',total.priced?total.usd:null,previous.usd,'上期估算费用 '+fee(previous));
   const {a,b,compare,shift}=period;
   $('legend').replaceChildren(el('span',label(a,b)));
   if(compare) $('legend').append(el('span',label(a-shift,b-shift)));
@@ -339,7 +346,9 @@ function pricingDetails(){
     limits.size?'长上下文单价适用于整次请求，门槛以当期模型规则为准。':'');
   showMessage('historyNote',(observed?'官方未注明生效日期的调价，从本机首次读到新价时算起。':'')+
     (early?'早于本机价格记录的用量，按该模型最早可查的单价估算。':''));
-  showMessage('unpriced',total.missing?'估算费用仅包含已计价的用量。另有 '+count(total.missing)+' 个 Token 缺少用量明细或单价。':'');
+  const incomplete=total.missing?'本期有 '+count(total.missing)+' 个 Token 缺少用量明细或单价。':'';
+  const priorMissing=period.compare && previous.missing?'上期有 '+count(previous.missing)+' 个 Token 未计价。':'';
+  showMessage('unpriced',incomplete||priorMissing?'估算费用和涨跌幅仅按已计价用量计算。'+incomplete+priorMissing:'');
   $('coverage').textContent='所选时段有 '+count(total.requests)+' 次请求，共 '+count(total.tokens)+' 个 Token。实际费用以账单为准。';
 }
 function sorted(map){return [...map].sort((a,b)=>b[1].tokens-a[1].tokens)}

@@ -43,8 +43,14 @@
       <section class="trend" aria-labelledby="usageTitle">
         <div class="headline">
           <div>
-            <h2 id="usageTitle">Token 用量</h2>
-            <div class="metric"><strong id="tokenTotal" tabindex="0"><span id="tokenDigits"></span><span id="tokenShort" aria-hidden="true"></span></strong><span id="delta"></span></div>
+            <div class="metric-heading">
+              <h2 id="usageTitle">Token 用量</h2>
+              <span id="delta" class="change" role="img" tabindex="0" hidden>
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 14V2m-5 5 5-5 5 5"/></svg>
+                <span class="explain"></span><span class="percentage"></span>
+              </span>
+            </div>
+            <div class="metric"><strong id="tokenTotal" tabindex="0"><span id="tokenDigits"></span><span id="tokenShort" aria-hidden="true"></span></strong></div>
           </div>
           <div id="legend"></div>
         </div>
@@ -55,11 +61,15 @@
         </div>
       </section>
       <section class="fees" aria-labelledby="feeTitle">
-        <div class="section-head">
+        <div class="metric-heading">
           <h2 id="feeTitle">API 估算费用</h2>
           <button id="priceButton" aria-label="计价明细" aria-haspopup="dialog" aria-controls="prices">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.25"/><path d="M9.3 9.2a2.77 2.77 0 0 1 5.47.61c0 2.27-2.77 2.17-2.77 4.15"/><circle cx="12" cy="17" r=".95" fill="currentColor" stroke="none"/></svg>
           </button>
+          <span id="feeDelta" class="change" role="img" tabindex="0" hidden>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 14V2m-5 5 5-5 5 5"/></svg>
+            <span class="explain"></span><span class="percentage"></span>
+          </span>
         </div>
         <div class="metric"><strong id="amount"></strong></div>
         <table class="charges">

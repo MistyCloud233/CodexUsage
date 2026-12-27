@@ -64,8 +64,21 @@ h2,.switch button{font-size:16px;line-height:24px;font-weight:560}
 .reel{display:inline-block;position:relative;vertical-align:top;overflow:hidden;color:transparent;mask-image:linear-gradient(transparent,#000 17%,#000 83%,transparent)}
 .reel-track{position:absolute;inset:0;color:var(--text);white-space:pre;pointer-events:none;user-select:none}
 .reel-track::before{content:attr(data-steps)}
-#delta,#legend{font-size:13px;color:var(--muted)}
-#delta b{color:var(--text);font-weight:550}
+#legend{font-size:13px;color:var(--muted)}
+.metric-heading{display:flex;align-items:center;height:24px;white-space:nowrap}
+.change{display:inline-flex;align-items:center;min-height:24px;gap:2px;font-size:14px;font-weight:540;color:var(--muted);border-radius:4px}
+#delta{margin-left:10px}
+.change svg{width:14px;height:14px;stroke-width:1.7}
+.change[data-direction="down"] svg{transform:rotate(180deg)}
+.change[data-direction="flat"] svg{display:none}
+.change .explain{display:none;font-size:13px;font-weight:400;margin-right:2px}
+.change:is(:hover,:focus-visible) svg{display:none}
+.change:is(:hover,:focus-visible) .explain{display:inline}
+.change:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media(min-width:871px) and (max-width:965px){
+  .fees .change{font-size:13px}
+  .fees .change .explain{font-size:12px}
+}
 #legend{display:grid;gap:3px;flex-shrink:0;padding-bottom:3px}
 #legend span{display:flex;align-items:center;gap:8px;white-space:nowrap}
 #legend span:before{content:"";width:13px;height:9px;border-radius:2px;background:var(--accent)}
@@ -102,7 +115,6 @@ thead th{color:var(--muted);font-size:13px;height:36px}
 .charges tbody tr{height:38px}
 .charges tbody td:last-child,.cache span:last-child{font-weight:520}
 .cache{border-top:1px solid var(--line);font-size:14px;margin-top:11px;padding-top:14px}
-.fees .section-head{justify-content:flex-start}
 #priceButton{width:32px;min-height:32px;border-radius:50%;color:var(--muted)}
 #priceButton svg{width:18px;height:18px;stroke-width:1.7}
 #priceButton:focus-visible{outline:none;color:var(--deep);background:var(--wash)}
