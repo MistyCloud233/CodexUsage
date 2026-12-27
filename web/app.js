@@ -222,11 +222,59 @@ function fee(s){
   if(!s.priced)return '未计价';
   return s.missing?'≥'+usd.format(Math.floor(s.usd*100)/100):money(s.usd);
 }
-function metrics(){
+// Keep the real value in the text layer for copying and accessibility.
+// Decorative reels are clipped to one line and align by decimal place.
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+function displayNumber(node,text,animate){
+  const before=node.textContent;
+  if(text===before)return;
+  const old=before.replace(/\D/g,''),next=text.replace(/\D/g,'');
+  if(!animate||!old||!next||document.hidden||reducedMotion.matches||!node.animate){
+    node.textContent=text;
+    return;
+  }
+  const dir=Number(next)>=Number(old)?1:-1;
+  const fragment=document.createDocumentFragment(),tracks=[];
+  let place=next.length;
+  for(const char of text){
+    if(!/\d/.test(char)){fragment.append(char);continue}
+    place--;
+    const prev=old.at(-1-place);
+    if(prev==null || prev===char){fragment.append(char);continue}
+    const from=Number(prev),to=Number(char);
+    const steps=[from];
+    while(steps.at(-1)!==to)steps.push((steps.at(-1)+dir+10)%10);
+    const digit=el('span',char,'reel'),track=el('span',null,'reel-track');
+    track.setAttribute('aria-hidden','true');
+    track.dataset.steps=(dir>0?steps:steps.reverse()).join('\n');
+    digit.append(track);
+    fragment.append(digit);
+    tracks.push({track,place,steps:steps.length-1});
+  }
+  node.replaceChildren(fragment);
+  if(!tracks.length)return;
+  const running=tracks.map(({track,place,steps})=>{
+    const frames=['translateY(0%)','translateY(-'+steps*100+'%)'];
+    if(dir<0)frames.reverse();
+    const duration=430+steps*36+Math.max(0,4-place)*32;
+    return track.animate(frames.map(transform=>({transform})),{
+      duration,easing:'cubic-bezier(.2,.65,.24,1)',fill:'forwards'
+    }).finished;
+  });
+  Promise.allSettled(running).then(()=>{
+    if(node.contains(tracks[0].track))node.textContent=text;
+  });
+}
+function metrics(animate){
+  const digits=count(total.tokens);
   const [value,suffix]=unit(total.tokens);
-  $('tokenTotal').replaceChildren(document.createTextNode(value),el('span',suffix,'unit'));
-  $('tokenTotal').title=count(total.tokens)+' Token';
-  $('tokenTotal').setAttribute('aria-label',$('tokenTotal').title);
+  const compact=$('tokenShort');
+  // Avoid rounding a value just below 1 亿 up to 10000 万.
+  compact.dataset.value=suffix==='万' && value==='10000.00'?String(total.tokens/1e4):value;
+  compact.dataset.unit=suffix;
+  $('tokenTotal').classList.toggle('compact',!!suffix);
+  $('tokenTotal').setAttribute('aria-label',digits+' Token');
+  displayNumber($('tokenDigits'),digits,animate);
   const delta=$('delta');
   delta.replaceChildren();
   if(period.compare && previous && total.requests){
@@ -247,7 +295,9 @@ function metrics(){
     $('legend').firstChild.textContent=md(a)+' '+clock.format(a)+' 起';
     if(compare) $('legend').lastChild.textContent=md(a-shift)+' '+clock.format(a-shift)+' 起';
   }
-  $('amount').textContent=total.requests?fee(total):'—';
+  const amount=total.requests?fee(total):'—';
+  $('amount').setAttribute('aria-label',amount);
+  displayNumber($('amount'),amount,animate);
   $('parts').replaceChildren(...['未缓存输入','缓存读取','输出（含推理）'].map((name,i)=>{
     const n=[total.input-total.cached,total.cached,total.output][i],td=el('td',short(n));
     td.title=count(n)+' Token';
@@ -293,7 +343,7 @@ function pricingDetails(){
   $('coverage').textContent='所选时段有 '+count(total.requests)+' 次请求，共 '+count(total.tokens)+' 个 Token。实际费用以账单为准。';
 }
 function sorted(map){return [...map].sort((a,b)=>b[1].tokens-a[1].tokens)}
-function distribution(){
+function distribution(quiet=false){
   const isProject=group==='projects', key=isProject?'项目':'模型', bin=items.find(x=>x.start===picked);
   let source=isProject?projectRows:modelRows;
   if(bin){
@@ -328,7 +378,7 @@ function distribution(){
   $('more').hidden=ranked.length<=5;
   $('more').setAttribute('aria-expanded',String(expanded));
   $('more').textContent=expanded?'收起'+key+'列表':'查看全部 '+ranked.length+' 个'+key;
-  $('feedback').textContent=$('tableTitle').textContent+'，共 '+ranked.length+' 个'+key+'。';
+  if(!quiet)$('feedback').textContent=$('tableTitle').textContent+'，共 '+ranked.length+' 个'+key+'。';
 }
 function axisScale(){
   const max=Math.max(...items.flatMap(x=>[x.tokens,x.prior]));
@@ -367,6 +417,7 @@ function selectBucket(timestamp){
   distribution();
 }
 function chart(){
+  const tooltipOpen=!$('tip').hidden;
   hideTip();
   const [step,n]=axisScale(),ceiling=step*n;
   const ticks=[];
@@ -378,9 +429,14 @@ function chart(){
   $('ticks').replaceChildren(...ticks);
   const columns=$('columns');
   columns.classList.toggle('dense',items.length>14);
-  const bars=items.map((x,i)=>{
-    const b=el('button',null,'bucket');
-    b.tabIndex=(picked===null?i===0:x.start===picked)?0:-1;
+  // Reuse the buttons so polling doesn't steal focus or interrupt a click.
+  const focused=columns.contains(document.activeElement)?document.activeElement:null;
+  while(columns.children.length>items.length)columns.lastChild.remove();
+  items.forEach((x,i)=>{
+    const b=columns.children[i]||el('button',null,'bucket');
+    if(!b.isConnected)columns.append(b);
+    b.replaceChildren();
+    b.tabIndex=(focused?.isConnected?b===focused:picked===null?i===0:x.start===picked)?0:-1;
     b.setAttribute('aria-label',x.name+' 用量 '+count(x.tokens)+' Token，'+(x.priced?'估算费用 '+money(x.usd)+'，':'')+
       (period.compare?'上期用量 '+count(x.prior)+' Token，':'')+'筛选下方明细');
     pressed(b,x.start===picked);
@@ -406,10 +462,12 @@ function chart(){
         columns.children[Math.min(items.length-1,Math.max(0,target))].focus();
       }
     };
-    return b;
   });
-  columns.replaceChildren(...bars);
   adjustLabels();
+  if(tooltipOpen){
+    const button=columns.querySelector(':hover')?.closest('.bucket')||columns.querySelector(':focus-visible');
+    if(button)tip(button,items[Array.from(columns.children).indexOf(button)]);
+  }
 }
 function adjustLabels(){
   if(!items)return;
@@ -434,15 +492,20 @@ function adjustLabels(){
   labels.forEach((s,i)=>s.hidden=!chosen.includes(i));
 }
 new ResizeObserver(()=>{hideTip();adjustLabels()}).observe($('columns'));
-function render(){
-  summarize();
+function stamp(){
   const time=$('stamp'),when=new Date(doc.asOf);
   time.dateTime=when.toISOString();
   time.replaceChildren(el('span',md(doc.asOf)),document.createTextNode(' '),el('span',clock.format(doc.asOf)+':'+pad(when.getUTCSeconds())),el('span',' 更新','stampLabel'));
   time.title=localISO(doc.asOf)+' '+clock.format(doc.asOf)+'（本机时间）读取了 '+count(doc.files)+' 份本机日志';
-  periodHead();
+}
+function render(animate=false,quiet=false){
+  if(animate && picked!=null && (preset==='1h'||preset==='24h')){
+    picked+=span(offset).start-period.a;
+  }
+  summarize();
+  stamp();periodHead();
   $('dashboard').hidden=false;
-  metrics();chart();distribution();
+  metrics(animate);chart();distribution(quiet);
 }
 const dateButton=$('dateButton'),dates=$('dates'),cal=$('calendar');
 let draftDays=[],draftFull=false,edited=false,manualTime=false;
@@ -595,7 +658,7 @@ async function checkPrices(){
     const pricing=await result.json();
     if(!pricing?.models || pricing.currency!=='USD')throw new Error();
     if(doc && (pricing.checked||0)>(doc.pricing.checked||0)){
-      accept({...doc,pricing});
+      accept({...doc,pricing},true,true);
     }else if(doc){
       doc.pricing=pricing;
       pricingDetails();
@@ -605,14 +668,14 @@ async function checkPrices(){
     if(doc){doc.pricing.offline=true;pricingDetails()}
   }finally{checking=false}
 }
-function accept(payload){
+function accept(payload,animate=false,quiet=false){
   if(!payload?.records?.length || !payload.pricing?.models || !Number.isFinite(payload.asOf))throw new Error();
   const old=doc,oldRates=modelRates,oldBase=baseDate;
   try{
     doc=payload;
     baseDate=Date.parse(doc.pricing.asOf+'T00:00:00Z');
     modelRates=doc.models.map(m=>ratesFor(m,doc.pricing.models));
-    render();
+    render(animate,quiet);
   }catch(err){
     doc=old;modelRates=oldRates;baseDate=oldBase;
     if(doc)render();
@@ -625,47 +688,84 @@ function intro(title,body,retry){
   $('tryAgain').hidden=!retry;
   $('intro').hidden=false;
 }
-async function refresh(){
-  if(working)return;
+const pollInterval=2000;
+let pollTimer,usageRevision=0,manualQueued=false;
+function schedulePoll(){
+  clearTimeout(pollTimer);
+  if(!document.hidden)pollTimer=setTimeout(()=>refresh(true),pollInterval);
+}
+function advanceTime(now){
+  if(!doc)return;
+  const last=doc.asOf;
+  doc.asOf=now;
+  if(preset==='1h' || preset==='24h' || Math.floor(last/60000)!==Math.floor(now/60000)){
+    render(true,true);
+  }else{
+    stamp();
+  }
+}
+async function refresh(auto=false){
+  if(working){if(!auto)manualQueued=true;return}
+  clearTimeout(pollTimer);
+  if(auto && document.hidden)return;
+  working=true;
   const btn=$('refresh');
-  working=true;btn.disabled=true;btn.dataset.busy='true';btn.setAttribute('aria-busy','true');
-  $('feedback').textContent='正在读取本机用量。';showMessage('notice','');
-  if(!doc)intro('正在读取本机用量','首次打开需要整理本机的 Codex 日志。',false);
+  if(!auto){
+    btn.disabled=true;btn.dataset.busy='true';btn.setAttribute('aria-busy','true');
+    $('feedback').textContent='正在读取本机用量。';showMessage('notice','');
+    if(!doc)intro('正在读取本机用量','首次打开需要整理本机的 Codex 日志。',false);
+  }
   try{
-    const response=await fetch('/refresh',{method:'POST',headers:{'X-CodexUsage':'local'},cache:'no-store'});
+    const headers={'X-CodexUsage':'local'};
+    if(auto && usageRevision)headers['X-Usage-Revision']=String(usageRevision);
+    const response=await fetch('/refresh',{method:'POST',headers,cache:'no-store'});
     const latest=await response.json();
     if(!response.ok)throw Object.assign(new Error(),{reason:latest.error});
-    if(!latest.records.length){
+    if(latest.prefix){
+      if(!doc || latest.prefix>doc.records.length || latest.base!==doc.base)throw new Error();
+      latest.records=doc.records.slice(0,latest.prefix).concat(latest.records);
+    }
+    if(latest.unchanged){
+      advanceTime(latest.asOf);
+    }else if(!latest.records.length){
       doc=null;$('dashboard').hidden=true;
       for(const id of ['prevPeriod','nextPeriod','dateButton'])$(id).disabled=true;
       intro(latest.files?'还没有可统计的用量':'没有找到本机 Codex 日志',
         latest.files?'当前日志没有可用的 Token 记录。完成一次 Codex 任务后再刷新。':'请在这台电脑上使用一次 Codex，然后刷新。自定义日志目录可通过 CODEX_HOME 指定。',true);
     }else{
-      // A slower scan may have started before the price check completed.
       if(lastPrices && (lastPrices.checked||0)>=(latest.pricing.checked||0))latest.pricing=lastPrices;
-      accept(latest);
+      accept(latest,!!doc,auto);
       $('intro').hidden=true;
-      $('feedback').textContent='用量已更新，合计 '+count(total.tokens)+' 个 Token。';
+      if(!auto)$('feedback').textContent='用量已更新，合计 '+count(total.tokens)+' 个 Token。';
     }
+    usageRevision=latest.revision||0;
     const warnings=[];
     if(latest.inaccessible)warnings.push(latest.inaccessible+' 个文件或目录无法读取');
     if(latest.skipped)warnings.push(latest.skipped+' 条用量记录无法统计');
-    if(warnings.length)showMessage('notice',warnings.join('，')+'，统计结果可能不完整。');
+    const notice=warnings.length?warnings.join('，')+'，统计结果可能不完整。':'';
+    if($('notice').textContent!==notice)showMessage('notice',notice);
   }catch(err){
+    usageRevision=0;
     const message=err.reason||'无法完成用量统计，请稍后重试。';
     if(!doc)intro('读取失败',message,true);
-    else showMessage('notice',message+'仍显示上次读取的用量。');
+    else if($('notice').hidden || !auto)showMessage('notice',message+'仍显示上次读取的用量。');
   }finally{
-    working=false;btn.disabled=false;delete btn.dataset.busy;btn.removeAttribute('aria-busy');
+    working=false;
+    if(!auto){
+      btn.disabled=false;delete btn.dataset.busy;btn.removeAttribute('aria-busy');
+      checkPrices();
+    }
     if(!doc)$('stamp').textContent='';
-    checkPrices();
+    if(manualQueued){manualQueued=false;refresh()}
+    else schedulePoll();
   }
 }
-$('refresh').onclick=refresh;
-$('tryAgain').onclick=refresh;
-// Check again after wake and while open. The native store limits downloads
-// to one successful check per local day, including across app restarts.
+$('refresh').onclick=()=>refresh();
+$('tryAgain').onclick=()=>refresh();
 window.addEventListener('online',checkPrices);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkPrices()});
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)clearTimeout(pollTimer);
+  else{refresh(true);checkPrices()}
+});
 setInterval(checkPrices,15*60*1000);
 refresh();

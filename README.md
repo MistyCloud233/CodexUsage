@@ -20,6 +20,12 @@ Mac 版采用本地签名，尚未获得 Apple 开发者 ID 签名和公证。Wi
 
 ## 查看用量
 
+看板可见时约每两秒检查一次本机日志。Codex 写入新用量后，Token 总量和估算费用会逐位滚动。系统开启「减少动态效果」时，数字会直接更新。
+
+默认显示完整的 Token 数。鼠标移到总量上，或用 Tab 键聚焦时，满一万按万显示，满一亿按亿显示。移开鼠标或移走焦点后恢复完整数字。
+
+点击 Mac 菜单栏的柱状图图标或 Windows 系统托盘的 CodexUsage 图标，可以查看从本机今天零点起的 Token 用量。日期筛选只影响主看板。关闭窗口后应用仍在后台更新，点击「打开看板」可返回，选择「退出 CodexUsage」可完全退出。
+
 点击顶部日期，选择今天、昨天、近 1 小时、近 24 小时、近 7 天、近 30 天、本周、本月或全部记录。也可以在日历上点选起止日期，填入时间后点击「应用」。左右箭头切换相邻时段，日期按本机时区计算。
 
 点击图中的柱子，下方会列出对应时段的项目。可以切换到「模型用量」，也可以取消时段筛选，回到整个区间。右上角的刷新图标会更新日志，保留当前时间范围和分组。
@@ -67,6 +73,6 @@ bash scripts/package.sh windows
 
 ## 致谢与许可
 
-用量计算沿用 [CodexScope v0.1.9](https://github.com/JUk1-GH/CodexScope/tree/v0.1.9) 的累计差值和快照去重逻辑，桌面窗口基于 [Wails](https://github.com/wailsapp/wails)，日历使用 [Cally](https://github.com/WickyNilliams/cally)。
+用量计算沿用 [CodexScope v0.1.9](https://github.com/JUk1-GH/CodexScope/tree/v0.1.9) 的累计差值和快照去重逻辑，桌面窗口基于 [Wails](https://github.com/wailsapp/wails)，日历使用 [Cally](https://github.com/WickyNilliams/cally)，Windows 托盘使用 [fyne.io/systray](https://github.com/fyne-io/systray)。
 
 [MIT 许可](LICENSE) 和 [第三方许可](web/NOTICE.txt)

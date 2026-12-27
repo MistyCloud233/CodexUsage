@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/MistyCloud233/CodexUsage/internal/usage"
 )
 
 func TestEnvironment(t *testing.T) {
@@ -21,7 +23,7 @@ func TestEnvironment(t *testing.T) {
 	}
 }
 func TestEmpty(t *testing.T) {
-	h := refreshHandler(t.TempDir(), t.TempDir(), t.TempDir())
+	h := refreshHandler(usage.New(t.TempDir(), t.TempDir()), t.TempDir())
 	req := httptest.NewRequest("POST", "/refresh", nil)
 	req.Header.Set("X-CodexUsage", "local")
 	w := httptest.NewRecorder()

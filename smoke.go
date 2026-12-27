@@ -26,7 +26,7 @@ func init() {
 		test := desktop(root, filepath.Join(root, "cache"), root)
 		*o = *test
 		o.SingleInstanceLock = nil
-		o.StartHidden = true
+		o.StartHidden = false
 		finish := func(code int, msg string) {
 			fmt.Println(msg)
 			os.RemoveAll(root)
@@ -53,8 +53,18 @@ func init() {
 						finish(1, "fixture failed")
 					}
 					fmt.Fprint(w, "ready")
+				case "/append":
+					f, err := os.OpenFile(filepath.Join(root, "sessions", "example.jsonl"), os.O_APPEND|os.O_WRONLY, 0600)
+					if err != nil {
+						finish(1, "append open")
+					}
+					_, err = fmt.Fprintf(f, `{"timestamp":%q,"type":"event_msg","payload":{"type":"token_count","info":{"last_token_usage":{"input_tokens":1000000,"cached_input_tokens":500000,"output_tokens":1000,"total_tokens":1001000}}}}`+"\n", time.Now().UTC().Format(time.RFC3339Nano))
+					if f.Close() != nil || err != nil {
+						finish(1, "append write")
+					}
+					fmt.Fprint(w, "ready")
 				case "/passed":
-					finish(0, "PASS native start, no logs, refresh, local totals, calendar, switch, auto pricing, details")
+					finish(0, "PASS native start, no logs, refresh, local totals, calendar, switch, auto pricing, details, live usage, units")
 				case "/failed":
 					finish(1, "Webview error: "+r.URL.Query().Get("reason"))
 				default:
@@ -92,6 +102,11 @@ window.addEventListener('load',async()=>{
  id('refresh').click();
  await until(()=>!id('refresh').disabled,'second refresh');
  if(!id('rows').textContent.includes('gpt-fixture')||id('tokenTotal').textContent!=='457'||id('amount').textContent!=='$0.01')throw Error('retention');
+ await fetch('/append');
+ await until(()=>id('tokenTotal').textContent==='1,001,457','live append');
+ if(id('amount').textContent!=='$15.11'||id('tokenShort').dataset.value!=='100.15'||id('tokenShort').dataset.unit!=='万')throw Error('live price or short form');
+ await until(()=>!id('tokenTotal').querySelector('.reel'),'reel completion');
+ if(!id('rows').textContent.includes('gpt-fixture'))throw Error('live grouping');
  await fetch('/passed');
 });
 `

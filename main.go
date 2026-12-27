@@ -9,9 +9,11 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/MistyCloud233/CodexUsage/internal/pricing"
+	"github.com/MistyCloud233/CodexUsage/internal/tray"
 	"github.com/MistyCloud233/CodexUsage/internal/usage"
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
@@ -26,7 +28,10 @@ import (
 //go:embed web/index.html web/style.css web/app.js web/cally.js web/pricing.json web/NOTICE.txt
 var files embed.FS
 
-var version = "0.2.0"
+//go:embed assets/app.ico
+var trayIcon []byte
+
+var version = "0.3.0"
 
 func codexHome() string {
 	if root := os.Getenv("CODEX_HOME"); root != "" {
@@ -46,8 +51,7 @@ func codexHome() string {
 	return filepath.Join(home, ".codex")
 }
 
-func refreshHandler(root, cache, config string) http.Handler {
-	store := usage.New(root, cache)
+func refreshHandler(store *usage.Store, config string) http.Handler {
 	baseline, _ := files.ReadFile("web/pricing.json")
 	prices := pricing.New(baseline, config)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -61,17 +65,16 @@ func refreshHandler(root, cache, config string) http.Handler {
 			_ = json.NewEncoder(w).Encode(prices.Check(r.Context()))
 			return
 		}
-		if root == "" {
-			http.Error(w, "{}", http.StatusServiceUnavailable)
-			return
-		}
-		report, err := store.Read()
+		revision, _ := strconv.ParseUint(r.Header.Get("X-Usage-Revision"), 10, 64)
+		report, err := store.ReadSince(revision)
 		if err != nil {
 			w.WriteHeader(http.StatusServiceUnavailable)
 			_ = json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
 			return
 		}
-		report.Pricing, _ = json.Marshal(prices.Current())
+		if !report.Unchanged {
+			report.Pricing, _ = json.Marshal(prices.Current())
+		}
 		_ = json.NewEncoder(w).Encode(report)
 	})
 }
@@ -79,22 +82,37 @@ func refreshHandler(root, cache, config string) http.Handler {
 // The desktop runtime serves embedded assets inside the webview, without a TCP listener.
 func desktop(root, cache, config string) *options.App {
 	assets, _ := fs.Sub(files, "web")
+	store := usage.New(root, cache)
+	var stopTray func()
 	var appContext context.Context
+	show := func() {
+		if appContext != nil {
+			runtime.Show(appContext)
+			runtime.WindowUnminimise(appContext)
+			runtime.WindowShow(appContext)
+		}
+	}
 	win := &windows.Options{}
 	if cache != "" {
 		win.WebviewUserDataPath = filepath.Join(cache, "WebView2")
 	}
 	return &options.App{
 		Title: "CodexUsage", Width: 1180, Height: 870, MinWidth: 620, MinHeight: 560,
-		AssetServer: &assetserver.Options{Assets: assets, Handler: refreshHandler(root, cache, config)},
-		OnStartup:   func(ctx context.Context) { appContext = ctx },
-		Mac:         &mac.Options{About: &mac.AboutInfo{Title: "CodexUsage " + version, Message: "本机 Codex 用量统计\n基于 CodexScope 开发"}},
-		Windows:     win,
-		SingleInstanceLock: &options.SingleInstanceLock{UniqueId: "com.mistycloud233.codexusage", OnSecondInstanceLaunch: func(_ options.SecondInstanceData) {
-			if appContext != nil {
-				runtime.WindowUnminimise(appContext)
-				runtime.WindowShow(appContext)
+		AssetServer:       &assetserver.Options{Assets: assets, Handler: refreshHandler(store, config)},
+		HideWindowOnClose: true,
+		OnStartup: func(ctx context.Context) {
+			appContext = ctx
+			stopTray = tray.Start(trayIcon, store.Today, show, func() { runtime.Quit(ctx) })
+		},
+		OnShutdown: func(context.Context) {
+			if stopTray != nil {
+				stopTray()
 			}
+		},
+		Mac:     &mac.Options{About: &mac.AboutInfo{Title: "CodexUsage " + version, Message: "本机 Codex 用量统计\n基于 CodexScope 开发"}},
+		Windows: win,
+		SingleInstanceLock: &options.SingleInstanceLock{UniqueId: "com.mistycloud233.codexusage", OnSecondInstanceLaunch: func(_ options.SecondInstanceData) {
+			show()
 		}},
 	}
 }

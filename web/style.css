@@ -50,7 +50,20 @@ h2,.switch button{font-size:16px;line-height:24px;font-weight:560}
 .headline{align-items:end;gap:10px}
 .metric{margin-top:7px;align-items:baseline;gap:16px;flex-wrap:wrap;row-gap:2px}
 .metric strong{font-size:clamp(38px,3.8vw,49px);letter-spacing:-.035em;line-height:1.18;white-space:nowrap}
-.metric .unit{font-family:-apple-system,"PingFang SC",sans-serif;font-size:.52em;font-weight:500;letter-spacing:0;margin-left:6px}
+#tokenTotal{position:relative;display:inline-block;outline-offset:3px}
+#tokenShort{position:absolute;inset:0;visibility:hidden;pointer-events:none}
+#tokenShort::before{content:attr(data-value)}
+#tokenShort::after{content:attr(data-unit);font-family:-apple-system,"PingFang SC",sans-serif;font-size:.52em;font-weight:500;letter-spacing:0;margin-left:6px}
+#tokenTotal:focus-visible{outline:2px solid var(--accent);border-radius:4px}
+#tokenTotal.compact:focus-visible #tokenDigits{visibility:hidden}
+#tokenTotal.compact:focus-visible #tokenShort{visibility:visible}
+@media(hover:hover){
+  #tokenTotal.compact:hover #tokenDigits{visibility:hidden}
+  #tokenTotal.compact:hover #tokenShort{visibility:visible}
+}
+.reel{display:inline-block;position:relative;vertical-align:top;overflow:hidden;color:transparent;mask-image:linear-gradient(transparent,#000 17%,#000 83%,transparent)}
+.reel-track{position:absolute;inset:0;color:var(--text);white-space:pre;pointer-events:none;user-select:none}
+.reel-track::before{content:attr(data-steps)}
 #delta,#legend{font-size:13px;color:var(--muted)}
 #delta b{color:var(--text);font-weight:550}
 #legend{display:grid;gap:3px;flex-shrink:0;padding-bottom:3px}

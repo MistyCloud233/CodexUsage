@@ -16,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -53,6 +54,9 @@ type cache map[string]*fileData
 // Each row stores the time relative to Base, project and model indices,
 // followed by input, cached input, output, reasoning output and total.
 type Report struct {
+	Revision     uint64          `json:"revision"`
+	Unchanged    bool            `json:"unchanged,omitempty"`
+	Prefix       int             `json:"prefix,omitempty"`
 	AsOf         int64           `json:"asOf"`
 	Base         int64           `json:"base"`
 	Projects     []string        `json:"projects"`
@@ -68,6 +72,11 @@ type Store struct {
 	root, cacheFile string
 	mu              sync.Mutex
 	files           cache
+	last            Report
+	pendingSave     bool
+	lastSave        time.Time
+	lastScan        time.Time
+	future          int64
 }
 
 func digest(v string) string {
@@ -76,7 +85,9 @@ func digest(v string) string {
 }
 
 func New(root, dir string) *Store {
-	root = filepath.Clean(root)
+	if root != "" {
+		root = filepath.Clean(root)
+	}
 	s := &Store{root: root}
 	if dir != "" {
 		s.cacheFile = filepath.Join(dir, "counts-v1-"+digest(root)+".gob")
@@ -286,7 +297,7 @@ type inputFile struct {
 	dirty     bool
 }
 
-func (s *Store) scan() ([]inputFile, int, error) {
+func (s *Store) scan() ([]inputFile, int, bool, error) {
 	var inputs []inputFile
 	inaccessible := 0
 	for _, dir := range []string{"sessions", "archived_sessions"} {
@@ -314,7 +325,7 @@ func (s *Store) scan() ([]inputFile, int, error) {
 			return nil
 		})
 		if err != nil {
-			return nil, 0, err
+			return nil, 0, false, err
 		}
 	}
 	work := make(chan int)
@@ -342,9 +353,16 @@ func (s *Store) scan() ([]inputFile, int, error) {
 	close(work)
 	wg.Wait()
 	next := make(cache, len(inputs))
-	updated := len(s.files) != len(inputs)
+	changed := len(s.files) != len(inputs)
+	s.pendingSave = s.pendingSave || changed
 	for _, item := range inputs {
-		updated = updated || item.dirty
+		if item.dirty {
+			s.pendingSave = true
+			old := s.files[item.key]
+			if old == nil || item.data == nil || old.Skipped != item.data.Skipped || !slices.Equal(old.Events, item.data.Events) {
+				changed = true
+			}
+		}
 		if item.data == nil {
 			inaccessible++
 			continue
@@ -352,24 +370,47 @@ func (s *Store) scan() ([]inputFile, int, error) {
 		next[item.key] = item.data
 	}
 	if inaccessible > 0 && len(next) == 0 {
-		return nil, 0, errors.New("无法读取 Codex 日志，请检查目录权限和压缩文件。")
+		return nil, 0, false, errors.New("无法读取 Codex 日志，请检查目录权限和压缩文件。")
 	}
 	s.files = next
-	if updated {
-		s.save()
-	}
-	return inputs, inaccessible, nil
+	return inputs, inaccessible, changed, nil
 }
 
-func (s *Store) Read() (Report, error) {
+func (s *Store) Read() (Report, error) { return s.ReadSince(0) }
+
+// ReadSince only omits rows the caller confirms it already has. A missed
+// response or reloaded window automatically recovers a complete snapshot.
+func (s *Store) ReadSince(revision uint64) (Report, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.readLocked(revision)
+}
+
+func (s *Store) readLocked(revision uint64) (Report, error) {
+	if s.root == "" {
+		return Report{}, errors.New("无法定位本机 Codex 日志")
+	}
 	s.load()
-	inputs, failed, err := s.scan()
+	inputs, failed, changed, err := s.scan()
 	if err != nil {
 		return Report{}, err
 	}
-	result := Report{AsOf: time.Now().UnixMilli(), Records: make([][8]int64, 0), Files: len(s.files), Inaccessible: failed}
+	// A live session can append several times per second. Disk state is only
+	// an acceleration cache. Coalesce writes without delaying the live view.
+	if s.pendingSave && (revision == 0 || time.Since(s.lastSave) >= 2*time.Minute) {
+		s.save()
+		s.lastSave = time.Now()
+		s.pendingSave = false
+	}
+	s.lastScan = time.Now()
+	now := s.lastScan.UnixMilli()
+	previous := s.last
+	if revision != 0 && revision == previous.Revision && !changed &&
+		failed == previous.Inaccessible && now >= previous.AsOf && (s.future == 0 || now < s.future) {
+		return Report{Unchanged: true, Revision: revision, AsOf: now, Files: previous.Files, Skipped: previous.Skipped, Inaccessible: failed}, nil
+	}
+	s.future = 0
+	result := Report{Revision: previous.Revision + 1, AsOf: now, Records: make([][8]int64, 0), Files: len(s.files), Inaccessible: failed}
 	type snapshot struct {
 		sid, model string
 		sum        Usage
@@ -393,6 +434,9 @@ func (s *Store) Read() (Report, error) {
 		}
 		result.Skipped += f.Skipped
 		for _, e := range f.Events {
+			if e.Time > now && (s.future == 0 || e.Time < s.future) {
+				s.future = e.Time
+			}
 			if e.Time > result.AsOf || e.Time < 946684800000 {
 				result.Skipped++
 				continue
@@ -431,5 +475,39 @@ func (s *Store) Read() (Report, error) {
 			result.Records[i][0] -= result.Base
 		}
 	}
+	s.last = result
+	if revision != 0 && revision == previous.Revision && result.Base == previous.Base {
+		for result.Prefix < min(len(previous.Records), len(result.Records)) && previous.Records[result.Prefix] == result.Records[result.Prefix] {
+			result.Prefix++
+		}
+		result.Records = result.Records[result.Prefix:]
+	}
 	return result, nil
+}
+
+// Today shares the window's latest sorted snapshot. Once the window stops
+// polling, the tray keeps the same incremental reader alive.
+func (s *Store) Today() (int64, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if time.Since(s.lastScan) >= 3*time.Second {
+		if _, err := s.readLocked(s.last.Revision); err != nil {
+			return 0, err
+		}
+	}
+	return s.last.today(time.Now()), nil
+}
+
+func (r Report) today(now time.Time) int64 {
+	start := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location()).UnixMilli() - r.Base
+	end := now.UnixMilli() - r.Base
+	idx := sort.Search(len(r.Records), func(i int) bool { return r.Records[i][0] >= start })
+	var sum int64
+	for _, row := range r.Records[idx:] {
+		if row[0] > end {
+			break
+		}
+		sum += row[7]
+	}
+	return sum
 }

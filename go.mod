@@ -3,6 +3,7 @@ module github.com/MistyCloud233/CodexUsage
 go 1.27.5
 
 require (
+	fyne.io/systray v1.12.2
 	github.com/klauspost/compress v1.21.0
 	github.com/tidwall/gjson v1.22.2
 	github.com/wailsapp/wails/v2 v2.17.4
