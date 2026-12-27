@@ -220,7 +220,7 @@ function summarize(){
 }
 function fee(s){
   if(!s.priced)return '未计价';
-  return s.missing?'≥'+usd.format(Math.floor(s.usd*100)/100):money(s.usd);
+  return money(s.usd);
 }
 // Keep the real value in the text layer for copying and accessibility.
 // Decorative reels are clipped to one line and align by decimal place.
@@ -339,7 +339,7 @@ function pricingDetails(){
     limits.size?'长上下文单价适用于整次请求，门槛以当期模型规则为准。':'');
   showMessage('historyNote',(observed?'官方未注明生效日期的调价，从本机首次读到新价时算起。':'')+
     (early?'早于本机价格记录的用量，按该模型最早可查的单价估算。':''));
-  showMessage('unpriced',total.missing?count(total.missing)+' 个 Token 缺少用量明细或单价，未计入费用。':'');
+  showMessage('unpriced',total.missing?'估算费用仅包含已计价的用量。另有 '+count(total.missing)+' 个 Token 缺少用量明细或单价。':'');
   $('coverage').textContent='所选时段有 '+count(total.requests)+' 次请求，共 '+count(total.tokens)+' 个 Token。实际费用以账单为准。';
 }
 function sorted(map){return [...map].sort((a,b)=>b[1].tokens-a[1].tokens)}
