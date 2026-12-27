@@ -57,7 +57,7 @@ function wholeMonth(t){
   const [y,m]=localISO(t).split('-').map(Number);
   return {y,m,next:midnight((m===12?y+1:y)+'-'+pad(m%12+1)+'-01')};
 }
-let doc,modelRates,period,total,previous,items,projectRows,modelRows;
+let doc,modelRates,baseDate,period,total,previous,items,projectRows,modelRows;
 const presets={today:'今天',yesterday:'昨天','1h':'近 1 小时','24h':'近 24 小时','7':'近 7 天','30':'近 30 天',week:'本周',month:'本月',history:'全部记录'};
 let preset='7',custom=null,group='projects',picked=null,expanded=false,working=false,offset=0;
 const saved=new URLSearchParams(location.hash.slice(1));
@@ -152,13 +152,25 @@ function book(map,key){
   if(!map.has(key)) map.set(key,blank());
   return map.get(key);
 }
+// Exact IDs take precedence. Only strip a dated snapshot suffix if its
+// base ID exists. Never substitute another model family's prices.
+function ratesFor(model,models){
+  const id=model.toLowerCase();
+  const get=key=>Object.hasOwn(models,key)?models[key]:null;
+  return get(id)||get(id.replace(/-\d{4}-\d{2}-\d{2}$/,''));
+}
 function priceRecord(r){
-  const rule=modelRates[r[2]], input=r[3],cached=Math.min(input,r[4]),output=r[5];
-  if(!rule) return {parts:[0,0,0],usd:0,missing:Math.max(r[7],input+output),priced:0,long:false};
-  const long=rule.longContext && input>272000;
-  const mi=(long?2:1)/1e6,mo=(long?1.5:1)/1e6;
-  const parts=[(input-cached)*rule.input*mi,cached*rule.cached*mi,output*rule.output*mo];
-  return {parts,usd:parts[0]+parts[1]+parts[2],missing:Math.max(0,r[7]-input-output),priced:input+output,long};
+  const versions=modelRates[r[2]], input=r[3],cached=Math.min(input,r[4]),output=r[5];
+  if(!versions) return {parts:[0,0,0],usd:0,missing:Math.max(r[7],input+output),priced:0,long:false};
+  const t=doc.base+r[0];
+  let idx=versions.length-1;
+  while(idx>0 && t<versions[idx].from)idx--;
+  const version=versions[idx],long=!!version.long && input>version.limit;
+  const rate=long?version.long:version.short;
+  const parts=[(input-cached)*rate.input/1e6,cached*(rate.cached??0)/1e6,output*rate.output/1e6];
+  const priced=input+output-(rate.cached==null?cached:0);
+  return {parts,usd:parts[0]+parts[1]+parts[2],missing:Math.max(input+output,r[7])-priced,
+    priced,long,rate,idx,early:t<(version.from||baseDate)};
 }
 function add(s,r,c){
   s.tokens+=r[7];s.input+=r[3];s.cached+=Math.min(r[3],r[4]);s.output+=r[5];s.requests++;
@@ -196,11 +208,20 @@ function summarize(){
     bin.tokens+=r[7];bin.usd+=cost.usd;bin.priced+=cost.priced;
     add(total,r,cost);
     add(book(projectRows,doc.projects[r[1]]),r,cost);
-    add(book(modelRows,doc.models[r[2]]),r,cost);
+    const model=book(modelRows,doc.models[r[2]]);
+    add(model,r,cost);
+    if(cost.rate){
+      model.used??=new Map();
+      model.used.set(cost.rate,{idx:cost.idx,long:cost.long});
+      if(cost.early)model.early=true;
+    }
   }
   if(!items.some(x=>x.start===picked)) picked=null;
 }
-function fee(s){return s.priced?money(s.usd):'未计价'}
+function fee(s){
+  if(!s.priced)return '未计价';
+  return s.missing?'≥'+usd.format(Math.floor(s.usd*100)/100):money(s.usd);
+}
 function metrics(){
   const [value,suffix]=unit(total.tokens);
   $('tokenTotal').replaceChildren(document.createTextNode(value),el('span',suffix,'unit'));
@@ -233,16 +254,43 @@ function metrics(){
     return row(name,[td,total.priced?money(total.parts[i]):'—']);
   }));
   $('hit').textContent=total.input?pct(total.cached/total.input):'—';
-  showMessage('unpriced',total.missing?count(total.missing)+' 个 Token 未计价':'');
-  $('estimateNote').textContent='按 '+doc.pricing.asOf+' 的 OpenAI API 标准价估算，实际订阅费用以账单为准。';
-  $('priceRows').replaceChildren(...sorted(modelRows).map(([model])=>{
-    const rate=modelRates[doc.models.indexOf(model)];
-    return row(model,rate?[rate.input,rate.cached,rate.output].map(v=>'$'+v):['—','—','—']);
-  }));
-  showMessage('adjust',total.long?'适用长上下文费率的模型，单次输入超过 272,000 个 Token 时，输入和缓存读取单价按 2 倍计算，输出按 1.5 倍计算。':'');
-  $('coverage').textContent='本机日志共记录 '+count(total.requests)+' 次请求，合计 '+count(total.tokens)+' 个 Token。'+
-    (total.missing?'其中 '+count(total.missing)+' 个 Token 缺少用量明细或模型单价，未计入费用。':'')+'日期按本机时间统计。';
-  $('priceButton').disabled=!total.requests;
+  pricingDetails();
+}
+function when(t){return localISO(t)+' '+clock.format(t)}
+function pricingDetails(){
+  const p=doc.pricing;
+  const source=p.checked?'上次核对时间为 '+when(p.checked):'使用 '+p.asOf+' 的内置价格';
+  const issue=p.offline?'本次未能更新价格。':p.unsaved?'本次更新仅在当前窗口有效。':'';
+  $('estimateNote').textContent='按 OpenAI API 标准价估算，'+source+'。'+issue;
+  const rows=[],limits=new Set();
+  let early=false,observed=false;
+  for(const [model,summary] of sorted(modelRows)){
+    const versions=ratesFor(model,p.models);
+    if(!summary.used){rows.push(row(model,['—','—','—']));continue}
+    if(summary.early)early=true;
+    for(const [rate,{idx,long}] of summary.used){
+      const version=versions[idx],next=versions[idx+1];
+      const tr=row(model,[rate.input,rate.cached,rate.output].map(v=>v==null?'—':'$'+v));
+      const labels=[];
+      if(long){limits.add(version.limit);labels.push('长上下文')}
+      if(idx>0){
+        labels.push(when(version.from)+' 起');
+        if(!version.effective)observed=true;
+      }else if(next){
+        labels.push(when(next.from)+' 前');
+        if(!next.effective)observed=true;
+      }
+      for(const label of labels)tr.firstChild.append(el('small',label));
+      rows.push(tr);
+    }
+  }
+  $('priceRows').replaceChildren(...rows);
+  showMessage('adjust',limits.size===1?'单次输入含缓存超过 '+count([...limits][0])+' 个 Token 时，整次请求按表中的长上下文单价计算。':
+    limits.size?'长上下文单价适用于整次请求，门槛以当期模型规则为准。':'');
+  showMessage('historyNote',(observed?'官方未注明生效日期的调价，从本机首次读到新价时算起。':'')+
+    (early?'早于本机价格记录的用量，按该模型最早可查的单价估算。':''));
+  showMessage('unpriced',total.missing?count(total.missing)+' 个 Token 缺少用量明细或单价，未计入费用。':'');
+  $('coverage').textContent='所选时段有 '+count(total.requests)+' 次请求，共 '+count(total.tokens)+' 个 Token。实际费用以账单为准。';
 }
 function sorted(map){return [...map].sort((a,b)=>b[1].tokens-a[1].tokens)}
 function distribution(){
@@ -273,7 +321,6 @@ function distribution(){
     fill.style.width=share*100+'%';track.append(fill);gauge.append(track,el('span',pct(share)));td.append(gauge);
     const number=el('td',short(v.tokens));number.title=count(v.tokens)+' Token';
     const price=el('td',fee(v));
-    if(v.missing) price.title=count(v.missing)+' 个 Token 未计价';
     return row(name,[td,el('td',count(v.requests),'requests'),number,price]);
   });
   $('rows').replaceChildren(...lines);
@@ -538,15 +585,36 @@ $('selection').onclick=()=>{
   const idx=items.findIndex(x=>x.start===picked);selectBucket(null);
   $('columns').children[idx]?.focus({preventScroll:true});hideTip();
 };
+let lastPrices,checking=false;
+async function checkPrices(){
+  if(checking)return;
+  checking=true;
+  try{
+    const result=await fetch('/pricing',{method:'POST',headers:{'X-CodexUsage':'local'},cache:'no-store'});
+    if(!result.ok)throw new Error();
+    const pricing=await result.json();
+    if(!pricing?.models || pricing.currency!=='USD')throw new Error();
+    if(doc && (pricing.checked||0)>(doc.pricing.checked||0)){
+      accept({...doc,pricing});
+    }else if(doc){
+      doc.pricing=pricing;
+      pricingDetails();
+    }
+    lastPrices=pricing;
+  }catch{
+    if(doc){doc.pricing.offline=true;pricingDetails()}
+  }finally{checking=false}
+}
 function accept(payload){
-  if(!payload?.records?.length || !payload.pricing?.rules || !Number.isFinite(payload.asOf))throw new Error();
-  const old=doc,oldRates=modelRates;
+  if(!payload?.records?.length || !payload.pricing?.models || !Number.isFinite(payload.asOf))throw new Error();
+  const old=doc,oldRates=modelRates,oldBase=baseDate;
   try{
     doc=payload;
-    modelRates=doc.models.map(m=>doc.pricing.rules.find(r=>r.patterns.includes(m.toLowerCase())));
+    baseDate=Date.parse(doc.pricing.asOf+'T00:00:00Z');
+    modelRates=doc.models.map(m=>ratesFor(m,doc.pricing.models));
     render();
   }catch(err){
-    doc=old;modelRates=oldRates;
+    doc=old;modelRates=oldRates;baseDate=oldBase;
     if(doc)render();
     throw err;
   }
@@ -573,6 +641,8 @@ async function refresh(){
       intro(latest.files?'还没有可统计的用量':'没有找到本机 Codex 日志',
         latest.files?'当前日志没有可用的 Token 记录。完成一次 Codex 任务后再刷新。':'请在这台电脑上使用一次 Codex，然后刷新。自定义日志目录可通过 CODEX_HOME 指定。',true);
     }else{
+      // A slower scan may have started before the price check completed.
+      if(lastPrices && (lastPrices.checked||0)>=(latest.pricing.checked||0))latest.pricing=lastPrices;
       accept(latest);
       $('intro').hidden=true;
       $('feedback').textContent='用量已更新，合计 '+count(total.tokens)+' 个 Token。';
@@ -588,8 +658,14 @@ async function refresh(){
   }finally{
     working=false;btn.disabled=false;delete btn.dataset.busy;btn.removeAttribute('aria-busy');
     if(!doc)$('stamp').textContent='';
+    checkPrices();
   }
 }
 $('refresh').onclick=refresh;
 $('tryAgain').onclick=refresh;
+// Check again after wake and while open. The native store limits downloads
+// to one successful check per local day, including across app restarts.
+window.addEventListener('online',checkPrices);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkPrices()});
+setInterval(checkPrices,15*60*1000);
 refresh();

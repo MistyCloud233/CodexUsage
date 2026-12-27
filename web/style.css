@@ -89,7 +89,10 @@ thead th{color:var(--muted);font-size:13px;height:36px}
 .charges tbody tr{height:38px}
 .charges tbody td:last-child,.cache span:last-child{font-weight:520}
 .cache{border-top:1px solid var(--line);font-size:14px;margin-top:11px;padding-top:14px}
-#unpriced{font-size:12px;color:var(--muted);margin-top:9px}
+.fees .section-head{justify-content:flex-start}
+#priceButton{width:32px;min-height:32px;border-radius:50%;color:var(--muted)}
+#priceButton svg{width:18px;height:18px;stroke-width:1.7}
+#priceButton:focus-visible{outline:none;color:var(--deep);background:var(--wash)}
 .breakdown{border-top:1px solid var(--line);padding:18px 0 40px}
 .break-head{gap:10px;margin-bottom:8px}
 .switch{gap:26px}
@@ -115,7 +118,10 @@ dialog{background:var(--bg);color:var(--text);border:none;border-radius:16px;box
 dialog::backdrop{background:#17191d4d}
 dialog h2{font-size:18px}
 dialog p{font-size:14px;color:var(--muted);margin-top:14px;line-height:1.65}
-#prices{width:555px}
+#prices{width:578px}
+#prices small{display:block;color:var(--muted);font-size:12px;font-weight:400}
+#prices p+p{margin-top:6px}
+#prices td{padding-left:8px}
 #prices table{margin-block:18px}
 #prices th,#prices td{padding-block:6px;border-bottom:1px solid var(--faint)}
 #prices th:first-child{white-space:normal;overflow-wrap:anywhere}
@@ -128,7 +134,7 @@ caption{text-align:left;font-weight:560;margin-bottom:6px}
 .actions .primary{background:var(--text);color:var(--bg);border-color:transparent}
 @media(hover:hover){
   .plain:hover,.switch button:hover{color:var(--text)}
-  #refresh:hover:not(:disabled){color:var(--deep)}
+  #priceButton:hover,#refresh:hover:not(:disabled){color:var(--deep)}
   .ranks tbody tr:hover{background:var(--control)}
   .bucket:hover:before{background:var(--wash)}
   .bucket:hover span{color:var(--deep)}

@@ -23,7 +23,7 @@ func init() {
 		if err = os.MkdirAll(filepath.Join(root, "sessions"), 0700); err != nil {
 			panic(err)
 		}
-		test := desktop(root, filepath.Join(root, "cache"))
+		test := desktop(root, filepath.Join(root, "cache"), root)
 		*o = *test
 		o.SingleInstanceLock = nil
 		o.StartHidden = true
@@ -43,15 +43,18 @@ func init() {
 				case "/probe.js":
 					w.Header().Set("Content-Type", "text/javascript")
 					w.Write([]byte(probe))
+				case "/pricing":
+					w.Header().Set("Content-Type", "application/json")
+					fmt.Fprint(w, `{"currency":"USD","asOf":"2026-01-01","checked":1,"models":{"gpt-fixture":[{"short":{"input":20,"output":100,"cached":10}}]}}`)
 				case "/fixture":
-					data := fmt.Sprintf("{\"type\":\"session_meta\",\"payload\":{\"id\":\"demo\",\"cwd\":\"/test/Example\"}}\n{\"type\":\"turn_context\",\"payload\":{\"model\":\"gpt-5.4\"}}\n{\"timestamp\":%q,\"type\":\"event_msg\",\"payload\":{\"type\":\"token_count\",\"info\":{\"last_token_usage\":{\"total_tokens\":457,\"input_tokens\":420,\"cached_input_tokens\":200,\"output_tokens\":37}}}}\n", time.Now().UTC().Format(time.RFC3339Nano))
+					data := fmt.Sprintf("{\"type\":\"session_meta\",\"payload\":{\"id\":\"demo\",\"cwd\":\"/test/Example\"}}\n{\"type\":\"turn_context\",\"payload\":{\"model\":\"gpt-fixture\"}}\n{\"timestamp\":%q,\"type\":\"event_msg\",\"payload\":{\"type\":\"token_count\",\"info\":{\"last_token_usage\":{\"total_tokens\":457,\"input_tokens\":420,\"cached_input_tokens\":200,\"output_tokens\":37}}}}\n", time.Now().UTC().Format(time.RFC3339Nano))
 					err := os.WriteFile(filepath.Join(root, "sessions", "example.jsonl"), []byte(data), 0600)
 					if err != nil {
 						finish(1, "fixture failed")
 					}
 					fmt.Fprint(w, "ready")
 				case "/passed":
-					finish(0, "PASS native start, no logs, refresh, local totals, calendar, switch, costs")
+					finish(0, "PASS native start, no logs, refresh, local totals, calendar, switch, auto pricing, details")
 				case "/failed":
 					finish(1, "Webview error: "+r.URL.Query().Get("reason"))
 				default:
@@ -81,10 +84,14 @@ window.addEventListener('load',async()=>{
  await until(()=>id('dates').offsetHeight>0 && document.querySelector('calendar-month').shadowRoot?.querySelector('button'),'calendar');
  document.querySelector('[data-range="history"]').click();
  document.querySelector('[data-group="models"]').click();
- if(!id('rows').textContent.includes('gpt-5.4')||!id('amount').textContent.includes('$'))throw Error('model cost');
+ await until(()=>id('amount').textContent==='$0.01','automatic model cost');
+ if(id('priceButton').textContent.trim()||!id('priceButton').querySelector('circle')||id('prices').open)throw Error('price icon');
+ id('priceButton').click();
+ if(!id('prices').open||!id('priceRows').textContent.includes('$20')||!id('estimateNote').textContent.includes('上次核对'))throw Error('pricing details');
+ id('closePrice').click();
  id('refresh').click();
  await until(()=>!id('refresh').disabled,'second refresh');
- if(!id('rows').textContent.includes('gpt-5.4')||id('tokenTotal').textContent!=='457')throw Error('retention');
+ if(!id('rows').textContent.includes('gpt-fixture')||id('tokenTotal').textContent!=='457'||id('amount').textContent!=='$0.01')throw Error('retention');
  await fetch('/passed');
 });
 `

@@ -57,7 +57,9 @@
       <section class="fees" aria-labelledby="feeTitle">
         <div class="section-head">
           <h2 id="feeTitle">API 估算费用</h2>
-          <button id="priceButton" class="plain" aria-haspopup="dialog">计价明细<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m8 5 5 5-5 5"/></svg></button>
+          <button id="priceButton" aria-label="计价明细" aria-haspopup="dialog" aria-controls="prices">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.25"/><path d="M9.3 9.2a2.77 2.77 0 0 1 5.47.61c0 2.27-2.77 2.17-2.77 4.15"/><circle cx="12" cy="17" r=".95" fill="currentColor" stroke="none"/></svg>
+          </button>
         </div>
         <div class="metric"><strong id="amount"></strong></div>
         <table class="charges">
@@ -66,7 +68,6 @@
           <tbody id="parts"></tbody>
         </table>
         <div class="cache"><span>输入缓存命中率</span><span id="hit"></span></div>
-        <p id="unpriced" hidden></p>
       </section>
     </div>
     <section class="breakdown" aria-label="用量分布">
@@ -131,13 +132,15 @@
     <h2 id="priceTitle">计价明细</h2>
     <button id="closePrice" class="close" aria-label="关闭计价明细"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button>
   </div>
-  <p id="estimateNote"></p>
+  <p id="estimateNote" role="status"></p>
   <table>
     <caption>每百万 Token 的美元单价</caption>
     <thead><tr><th scope="col">模型</th><th scope="col">未缓存输入</th><th scope="col">缓存读取</th><th scope="col">输出</th></tr></thead>
     <tbody id="priceRows"></tbody>
   </table>
-  <p id="adjust"></p>
+  <p id="adjust" hidden></p>
+  <p id="historyNote" hidden></p>
+  <p id="unpriced" hidden></p>
   <p id="coverage"></p>
 </dialog>
 <script type="module" src="/cally.js"></script>

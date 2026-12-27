@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/MistyCloud233/CodexUsage/internal/pricing"
 	"github.com/MistyCloud233/CodexUsage/internal/usage"
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
@@ -25,7 +26,7 @@ import (
 //go:embed web/index.html web/style.css web/app.js web/cally.js web/pricing.json web/NOTICE.txt
 var files embed.FS
 
-var version = "0.1.0"
+var version = "0.2.0"
 
 func codexHome() string {
 	if root := os.Getenv("CODEX_HOME"); root != "" {
@@ -45,16 +46,21 @@ func codexHome() string {
 	return filepath.Join(home, ".codex")
 }
 
-func refreshHandler(root, cache string) http.Handler {
+func refreshHandler(root, cache, config string) http.Handler {
 	store := usage.New(root, cache)
-	prices, _ := files.ReadFile("web/pricing.json")
+	baseline, _ := files.ReadFile("web/pricing.json")
+	prices := pricing.New(baseline, config)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/refresh" || r.Method != http.MethodPost || r.Header.Get("X-CodexUsage") != "local" {
+		if (r.URL.Path != "/refresh" && r.URL.Path != "/pricing") || r.Method != http.MethodPost || r.Header.Get("X-CodexUsage") != "local" {
 			http.NotFound(w, r)
 			return
 		}
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		if r.URL.Path == "/pricing" {
+			_ = json.NewEncoder(w).Encode(prices.Check(r.Context()))
+			return
+		}
 		if root == "" {
 			http.Error(w, "{}", http.StatusServiceUnavailable)
 			return
@@ -65,13 +71,13 @@ func refreshHandler(root, cache string) http.Handler {
 			_ = json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
 			return
 		}
-		report.Pricing = prices
+		report.Pricing, _ = json.Marshal(prices.Current())
 		_ = json.NewEncoder(w).Encode(report)
 	})
 }
 
 // The desktop runtime serves embedded assets inside the webview, without a TCP listener.
-func desktop(root, cache string) *options.App {
+func desktop(root, cache, config string) *options.App {
 	assets, _ := fs.Sub(files, "web")
 	var appContext context.Context
 	win := &windows.Options{}
@@ -80,7 +86,7 @@ func desktop(root, cache string) *options.App {
 	}
 	return &options.App{
 		Title: "CodexUsage", Width: 1180, Height: 870, MinWidth: 620, MinHeight: 560,
-		AssetServer: &assetserver.Options{Assets: assets, Handler: refreshHandler(root, cache)},
+		AssetServer: &assetserver.Options{Assets: assets, Handler: refreshHandler(root, cache, config)},
 		OnStartup:   func(ctx context.Context) { appContext = ctx },
 		Mac:         &mac.Options{About: &mac.AboutInfo{Title: "CodexUsage " + version, Message: "本机 Codex 用量统计\n基于 CodexScope 开发"}},
 		Windows:     win,
@@ -100,7 +106,13 @@ func main() {
 	} else {
 		cache = ""
 	}
-	opts := desktop(codexHome(), cache)
+	config, err := os.UserConfigDir()
+	if err == nil {
+		config = filepath.Join(config, "CodexUsage")
+	} else {
+		config = ""
+	}
+	opts := desktop(codexHome(), cache, config)
 	if configureTest != nil {
 		configureTest(opts)
 	}

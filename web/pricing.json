@@ -1,146 +1,325 @@
 {
   "asOf": "2026-12-27",
   "currency": "USD",
-  "rules": [
-    {
-      "label": "gpt-6.3-astra",
-      "patterns": [
-        "gpt-6.3-astra"
-      ],
-      "input": 8,
-      "cached": 0.4,
-      "output": 40,
-      "longContext": true
-    },
-    {
-      "label": "gpt-6.2-sol",
-      "patterns": [
-        "gpt-6.2-sol"
-      ],
-      "input": 2,
-      "cached": 0.1,
-      "output": 10,
-      "longContext": true
-    },
-    {
-      "label": "gpt-6.2-astra",
-      "patterns": [
-        "gpt-6.2-astra"
-      ],
-      "input": 8,
-      "cached": 0.4,
-      "output": 40,
-      "longContext": true
-    },
-    {
-      "label": "gpt-6.1-sol",
-      "patterns": [
-        "gpt-6.1-sol"
-      ],
-      "input": 2,
-      "cached": 0.1,
-      "output": 10,
-      "longContext": true
-    },
-    {
-      "label": "gpt-6-sol",
-      "patterns": [
-        "gpt-6-sol"
-      ],
-      "input": 2,
-      "cached": 0.2,
-      "output": 10,
-      "longContext": true
-    },
-    {
-      "label": "gpt-6-luna",
-      "patterns": [
-        "gpt-6-luna"
-      ],
-      "input": 0.1,
-      "cached": 0.01,
-      "output": 0.5,
-      "longContext": true
-    },
-    {
-      "label": "gpt-6-astra",
-      "patterns": [
-        "gpt-6-astra"
-      ],
-      "input": 10,
-      "cached": 1,
-      "output": 50,
-      "longContext": true
-    },
-    {
-      "label": "gpt-5.6-terra",
-      "patterns": [
-        "gpt-5.6-terra"
-      ],
-      "input": 2,
-      "cached": 0.2,
-      "output": 12,
-      "longContext": true
-    },
-    {
-      "label": "gpt-5.6-sol",
-      "patterns": [
-        "gpt-5.6-sol"
-      ],
-      "input": 5,
-      "cached": 0.5,
-      "output": 30,
-      "longContext": true
-    },
-    {
-      "label": "gpt-5.6-luna",
-      "patterns": [
-        "gpt-5.6-luna"
-      ],
-      "input": 0.2,
-      "cached": 0.02,
-      "output": 1.2,
-      "longContext": true
-    },
-    {
-      "label": "gpt-5.5",
-      "patterns": [
-        "gpt-5.5"
-      ],
-      "input": 5,
-      "cached": 0.5,
-      "output": 30,
-      "longContext": true
-    },
-    {
-      "label": "gpt-5.4",
-      "patterns": [
-        "gpt-5.4"
-      ],
-      "input": 2.5,
-      "cached": 0.25,
-      "output": 15,
-      "longContext": true
-    },
-    {
-      "label": "gpt-5.3-codex",
-      "patterns": [
-        "gpt-5.3-codex"
-      ],
-      "input": 1.75,
-      "cached": 0.175,
-      "output": 14,
-      "longContext": false
-    },
-    {
-      "label": "gpt-5.2-codex",
-      "patterns": [
-        "gpt-5.2-codex"
-      ],
-      "input": 1.75,
-      "cached": 0.175,
-      "output": 14,
-      "longContext": false
-    }
-  ]
+  "models": {
+    "gpt-4.1": [
+      {
+        "short": {
+          "input": 2,
+          "cached": 0.5,
+          "output": 8
+        }
+      }
+    ],
+    "gpt-4.1-mini": [
+      {
+        "short": {
+          "input": 0.4,
+          "cached": 0.1,
+          "output": 1.6
+        }
+      }
+    ],
+    "gpt-4o": [
+      {
+        "short": {
+          "input": 2.5,
+          "cached": 1.25,
+          "output": 10
+        }
+      }
+    ],
+    "gpt-4o-mini": [
+      {
+        "short": {
+          "input": 0.15,
+          "cached": 0.075,
+          "output": 0.6
+        }
+      }
+    ],
+    "gpt-5.1": [
+      {
+        "short": {
+          "input": 1.25,
+          "cached": 0.125,
+          "output": 10
+        }
+      }
+    ],
+    "gpt-5.2": [
+      {
+        "short": {
+          "input": 1.75,
+          "cached": 0.175,
+          "output": 14
+        }
+      }
+    ],
+    "gpt-5.2-codex": [
+      {
+        "short": {
+          "input": 1.75,
+          "cached": 0.175,
+          "output": 14
+        }
+      }
+    ],
+    "gpt-5.2-pro": [
+      {
+        "short": {
+          "input": 21,
+          "output": 168
+        }
+      }
+    ],
+    "gpt-5.3-codex": [
+      {
+        "short": {
+          "input": 1.75,
+          "cached": 0.175,
+          "output": 14
+        }
+      }
+    ],
+    "gpt-5.4": [
+      {
+        "short": {
+          "input": 2.5,
+          "cached": 0.25,
+          "output": 15
+        },
+        "long": {
+          "input": 5,
+          "cached": 0.5,
+          "output": 22.5
+        },
+        "limit": 272000
+      }
+    ],
+    "gpt-5.4-mini": [
+      {
+        "short": {
+          "input": 0.75,
+          "cached": 0.075,
+          "output": 4.5
+        }
+      }
+    ],
+    "gpt-5.4-nano": [
+      {
+        "short": {
+          "input": 0.2,
+          "cached": 0.02,
+          "output": 1.25
+        }
+      }
+    ],
+    "gpt-5.4-pro": [
+      {
+        "short": {
+          "input": 30,
+          "output": 180
+        },
+        "long": {
+          "input": 60,
+          "output": 270
+        },
+        "limit": 272000
+      }
+    ],
+    "gpt-5.5": [
+      {
+        "short": {
+          "input": 5,
+          "cached": 0.5,
+          "output": 30
+        },
+        "long": {
+          "input": 10,
+          "cached": 1,
+          "output": 45
+        },
+        "limit": 272000
+      }
+    ],
+    "gpt-5.5-pro": [
+      {
+        "short": {
+          "input": 30,
+          "output": 180
+        },
+        "long": {
+          "input": 60,
+          "output": 270
+        },
+        "limit": 272000
+      }
+    ],
+    "gpt-5.6-luna": [
+      {
+        "short": {
+          "input": 0.2,
+          "cached": 0.02,
+          "output": 1.2
+        },
+        "long": {
+          "input": 0.4,
+          "cached": 0.04,
+          "output": 1.8
+        },
+        "limit": 272000
+      }
+    ],
+    "gpt-5.6-sol": [
+      {
+        "short": {
+          "input": 5,
+          "cached": 0.5,
+          "output": 30
+        },
+        "long": {
+          "input": 10,
+          "cached": 1,
+          "output": 45
+        },
+        "limit": 272000
+      }
+    ],
+    "gpt-5.6-terra": [
+      {
+        "short": {
+          "input": 2,
+          "cached": 0.2,
+          "output": 12
+        },
+        "long": {
+          "input": 4,
+          "cached": 0.4,
+          "output": 18
+        },
+        "limit": 272000
+      }
+    ],
+    "gpt-6-astra": [
+      {
+        "short": {
+          "input": 10,
+          "cached": 1,
+          "output": 50
+        },
+        "long": {
+          "input": 20,
+          "cached": 2,
+          "output": 75
+        },
+        "limit": 272000
+      }
+    ],
+    "gpt-6-luna": [
+      {
+        "short": {
+          "input": 0.1,
+          "cached": 0.01,
+          "output": 0.5
+        },
+        "long": {
+          "input": 0.2,
+          "cached": 0.02,
+          "output": 0.75
+        },
+        "limit": 272000
+      }
+    ],
+    "gpt-6-sol": [
+      {
+        "short": {
+          "input": 2,
+          "cached": 0.2,
+          "output": 10
+        },
+        "long": {
+          "input": 4,
+          "cached": 0.4,
+          "output": 15
+        },
+        "limit": 272000
+      }
+    ],
+    "gpt-6.1-sol": [
+      {
+        "short": {
+          "input": 2,
+          "cached": 0.1,
+          "output": 10
+        },
+        "long": {
+          "input": 4,
+          "cached": 0.2,
+          "output": 15
+        },
+        "limit": 272000
+      }
+    ],
+    "gpt-6.1-terra": [
+      {
+        "short": {
+          "input": 1,
+          "cached": 0.05,
+          "output": 5
+        },
+        "long": {
+          "input": 2,
+          "cached": 0.1,
+          "output": 7.5
+        },
+        "limit": 272000
+      }
+    ],
+    "gpt-6.2-astra": [
+      {
+        "short": {
+          "input": 8,
+          "cached": 0.4,
+          "output": 40
+        },
+        "long": {
+          "input": 16,
+          "cached": 0.8,
+          "output": 60
+        },
+        "limit": 272000
+      }
+    ],
+    "gpt-6.2-sol": [
+      {
+        "short": {
+          "input": 2,
+          "cached": 0.1,
+          "output": 10
+        },
+        "long": {
+          "input": 4,
+          "cached": 0.2,
+          "output": 15
+        },
+        "limit": 272000
+      }
+    ],
+    "gpt-6.3-astra": [
+      {
+        "short": {
+          "input": 8,
+          "cached": 0.4,
+          "output": 40
+        },
+        "long": {
+          "input": 16,
+          "cached": 0.8,
+          "output": 60
+        },
+        "limit": 272000
+      }
+    ]
+  }
 }

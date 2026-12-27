@@ -21,16 +21,16 @@ func TestEnvironment(t *testing.T) {
 	}
 }
 func TestEmpty(t *testing.T) {
-	h := refreshHandler(t.TempDir(), t.TempDir())
+	h := refreshHandler(t.TempDir(), t.TempDir(), t.TempDir())
 	req := httptest.NewRequest("POST", "/refresh", nil)
 	req.Header.Set("X-CodexUsage", "local")
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, req)
 	var data struct {
 		Records [][]int64
-		Pricing struct{ Rules []struct{ Label string } }
+		Pricing struct{ Models map[string][]json.RawMessage }
 	}
-	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &data) != nil || len(data.Records) != 0 || len(data.Pricing.Rules) == 0 {
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &data) != nil || len(data.Records) != 0 || len(data.Pricing.Models) == 0 {
 		t.Fatal("invalid empty response")
 	}
 }
