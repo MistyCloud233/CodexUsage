@@ -6,7 +6,7 @@ package tray
 #include <stdlib.h>
 void cuInstall(void);
 void cuRemove(void);
-void cuSetTotal(const char *value, const char *compact);
+void cuSetTotal(const char *value, const char *compact, int chinese);
 */
 import "C"
 
@@ -33,7 +33,11 @@ func install(_ []byte, updates <-chan counter, show, quit func()) func() {
 			case text := <-updates:
 				ptr := C.CString(text.full)
 				brief := C.CString(text.short)
-				C.cuSetTotal(ptr, brief)
+				var zh C.int
+				if text.chinese {
+					zh = 1
+				}
+				C.cuSetTotal(ptr, brief, zh)
 				C.free(unsafe.Pointer(brief))
 				C.free(unsafe.Pointer(ptr))
 			}

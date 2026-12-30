@@ -31,7 +31,7 @@ var files embed.FS
 //go:embed assets/app.ico
 var trayIcon []byte
 
-var version = "0.3.1"
+var version = "0.4.0"
 
 func codexHome() string {
 	if root := os.Getenv("CODEX_HOME"); root != "" {
@@ -51,16 +51,20 @@ func codexHome() string {
 	return filepath.Join(home, ".codex")
 }
 
-func refreshHandler(store *usage.Store, config string) http.Handler {
+func refreshHandler(store *usage.Store, config string, lang *language) http.Handler {
 	baseline, _ := files.ReadFile("web/pricing.json")
 	prices := pricing.New(baseline, config)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if (r.URL.Path != "/refresh" && r.URL.Path != "/pricing") || r.Method != http.MethodPost || r.Header.Get("X-CodexUsage") != "local" {
+		if (r.URL.Path != "/refresh" && r.URL.Path != "/pricing" && r.URL.Path != "/language") || r.Method != http.MethodPost || r.Header.Get("X-CodexUsage") != "local" {
 			http.NotFound(w, r)
 			return
 		}
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		if r.URL.Path == "/language" {
+			lang.serve(w, r)
+			return
+		}
 		if r.URL.Path == "/pricing" {
 			_ = json.NewEncoder(w).Encode(prices.Check(r.Context()))
 			return
@@ -83,6 +87,7 @@ func refreshHandler(store *usage.Store, config string) http.Handler {
 func desktop(root, cache, config string) *options.App {
 	assets, _ := fs.Sub(files, "web")
 	store := usage.New(root, cache)
+	lang := newLanguage(config)
 	var stopTray func()
 	var appContext context.Context
 	show := func() {
@@ -98,18 +103,18 @@ func desktop(root, cache, config string) *options.App {
 	}
 	return &options.App{
 		Title: "CodexUsage", Width: 1180, Height: 870, MinWidth: 620, MinHeight: 560,
-		AssetServer:       &assetserver.Options{Assets: assets, Handler: refreshHandler(store, config)},
+		AssetServer:       &assetserver.Options{Assets: assets, Handler: refreshHandler(store, config, lang)},
 		HideWindowOnClose: true,
 		OnStartup: func(ctx context.Context) {
 			appContext = ctx
-			stopTray = tray.Start(trayIcon, store.Today, show, func() { runtime.Quit(ctx) })
+			stopTray = tray.Start(trayIcon, store.Today, lang.chinese.Load, show, func() { runtime.Quit(ctx) })
 		},
 		OnShutdown: func(context.Context) {
 			if stopTray != nil {
 				stopTray()
 			}
 		},
-		Mac:     &mac.Options{About: &mac.AboutInfo{Title: "CodexUsage " + version, Message: "本机 Codex 用量统计\n基于 CodexScope 开发"}},
+		Mac:     &mac.Options{About: &mac.AboutInfo{Title: "CodexUsage " + version, Message: "Local Codex usage dashboard\nBased on CodexScope"}},
 		Windows: win,
 		SingleInstanceLock: &options.SingleInstanceLock{UniqueId: "com.mistycloud233.codexusage", OnSecondInstanceLaunch: func(_ options.SecondInstanceData) {
 			show()

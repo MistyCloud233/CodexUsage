@@ -370,7 +370,7 @@ func (s *Store) scan() ([]inputFile, int, bool, error) {
 		next[item.key] = item.data
 	}
 	if inaccessible > 0 && len(next) == 0 {
-		return nil, 0, false, errors.New("无法读取 Codex 日志，请检查目录权限和压缩文件。")
+		return nil, 0, false, errors.New("unreadable_logs")
 	}
 	s.files = next
 	return inputs, inaccessible, changed, nil
@@ -388,7 +388,7 @@ func (s *Store) ReadSince(revision uint64) (Report, error) {
 
 func (s *Store) readLocked(revision uint64) (Report, error) {
 	if s.root == "" {
-		return Report{}, errors.New("无法定位本机 Codex 日志")
+		return Report{}, errors.New("no_directory")
 	}
 	s.load()
 	inputs, failed, changed, err := s.scan()
@@ -449,9 +449,6 @@ func (s *Store) readLocked(revision uint64) (Report, error) {
 				seen[k] = true
 			}
 			name := e.Project
-			if name == "" {
-				name = "未归类"
-			}
 			if names[name] == nil {
 				names[name] = make(map[string]string)
 			}

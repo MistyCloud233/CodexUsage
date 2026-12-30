@@ -6,8 +6,51 @@ const count = n => n.toLocaleString('en-US');
 const usd = new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'});
 const money = n => n>0 && n<.005 ? '<$0.01' : usd.format(n);
 const pct = ratio => ratio>0 && ratio<.0005 ? '<0.1%' : (ratio*100).toFixed(1)+'%';
-const unit = n => n>=1e8 ? [(n/1e8).toFixed(2),'亿'] : n>=1e4 ? [(n/1e4).toFixed(2),'万'] : [count(n),''];
-const short = n => unit(n).join(' ').trim();
+let zh=false;
+const t=(english,chinese)=>zh?chinese:english;
+const tokenCount=n=>count(n)+t(n===1?' token':' tokens',' Token');
+const units={
+  en:[[1e9,'B'],[1e6,'M'],[1e3,'k']],
+  zh:[[1e12,'万亿'],[1e8,'亿'],[1e4,'万']]
+};
+function unit(n){
+  const scales=zh?units.zh:units.en;
+  for(const [i,[scale,suffix]] of scales.entries()){
+    if(n<scale)continue;
+    // Never round up into a unit the counter hasn't reached.
+    const limit=i?scales[i-1][0]/scale:Infinity;
+    const value=Math.min(Number((n/scale).toFixed(2)),limit-.01);
+    return [String(value),suffix];
+  }
+  return [count(n),''];
+}
+const short=n=>unit(n).join(zh?' ':'').trim();
+const rangeButtons=all('[data-range]');
+const presets={};
+const translations=[];
+for(const attr of ['','aria-label','title']){
+  const key=attr?'data-zh-'+attr:'data-zh';
+  for(const node of all('['+key+']')){
+    const en=attr?node.getAttribute(attr):node.textContent;
+    translations.push(()=>{
+      const value=t(en,node.getAttribute(key));
+      if(attr)node.setAttribute(attr,value);else node.textContent=value;
+    });
+  }
+}
+function localize(chinese){
+  zh=chinese;
+  document.documentElement.lang=t('en','zh-CN');
+  $('calendar').setAttribute('locale',t('en-US','zh-CN'));
+  for(const update of translations)update();
+  for(const button of rangeButtons)presets[button.dataset.range]=button.textContent;
+  const button=$('language');
+  button.textContent=t('中文','EN');
+  button.lang=t('zh-CN','en');
+  button.title=t('切换到中文','Switch to English');
+  button.setAttribute('aria-label',button.title);
+}
+localize(false);
 const pad = n => String(n).padStart(2,'0');
 function el(tag,text,cls){
   const node=document.createElement(tag);
@@ -58,7 +101,6 @@ function wholeMonth(t){
   return {y,m,next:midnight((m===12?y+1:y)+'-'+pad(m%12+1)+'-01')};
 }
 let doc,modelRates,baseDate,period,total,previous,items,projectRows,modelRows;
-const presets={today:'今天',yesterday:'昨天','1h':'近 1 小时','24h':'近 24 小时','7':'近 7 天','30':'近 30 天',week:'本周',month:'本月',history:'全部记录'};
 let preset='7',custom=null,group='projects',picked=null,expanded=false,working=false,offset=0;
 const saved=new URLSearchParams(location.hash.slice(1));
 if(Object.hasOwn(presets,saved.get('range')))preset=saved.get('range');
@@ -135,7 +177,7 @@ function buckets(p){
     }else if(p.monthly){
       const month=wholeMonth(start);
       stop=Math.min(p.b,month.next-1);
-      axis=month.m+'月';name=label(start,stop);
+      axis=t(new Date(start).toLocaleString('en-US',{month:'short'}),month.m+'月');name=label(start,stop);
     }else{
       stop=Math.min(p.b,nextDay(start)-1);
       name=axis=md(start);
@@ -219,7 +261,7 @@ function summarize(){
   if(!items.some(x=>x.start===picked)) picked=null;
 }
 function fee(s){
-  if(!s.priced)return '未计价';
+  if(!s.priced)return t('Unpriced','未计价');
   return money(s.usd);
 }
 // Keep the real value in the text layer for copying and accessibility.
@@ -271,25 +313,24 @@ function showChange(id,current,prior,label){
   if(node.hidden)return;
   const diff=current/prior-1;
   const direction=Math.abs(diff)<1e-10?'flat':diff>0?'up':'down';
-  const explanation={up:'较上期增长',down:'较上期下降',flat:'较上期持平'}[direction];
+  const explanation=t({up:'Up',down:'Down',flat:'No change'},{up:'较上期增长',down:'较上期下降',flat:'较上期持平'})[direction];
   const percent=direction==='flat'?'0.0%':pct(Math.abs(diff));
   node.dataset.direction=direction;
   node.querySelector('.explain').textContent=explanation;
   node.querySelector('.percentage').textContent=percent;
-  node.setAttribute('aria-label',explanation+' '+percent+'，'+label);
+  node.setAttribute('aria-label',explanation+' '+percent+t(' vs. prior period. ','，')+label);
 }
 function metrics(animate){
   const digits=count(total.tokens);
   const [value,suffix]=unit(total.tokens);
   const compact=$('tokenShort');
-  // Avoid rounding a value just below 1 亿 up to 10000 万.
-  compact.dataset.value=suffix==='万' && value==='10000.00'?String(total.tokens/1e4):value;
+  compact.dataset.value=value;
   compact.dataset.unit=suffix;
   $('tokenTotal').classList.toggle('compact',!!suffix);
-  $('tokenTotal').setAttribute('aria-label',digits+' Token');
+  $('tokenTotal').setAttribute('aria-label',tokenCount(total.tokens));
   displayNumber($('tokenDigits'),digits,animate);
-  showChange('delta',total.tokens,previous.tokens,'上期用量 '+count(previous.tokens)+' Token');
-  showChange('feeDelta',total.priced?total.usd:null,previous.usd,'上期估算费用 '+fee(previous));
+  showChange('delta',total.tokens,previous.tokens,t('Previous usage ','上期用量 ')+tokenCount(previous.tokens));
+  showChange('feeDelta',total.priced?total.usd:null,previous.usd,t('Previous estimate ','上期估算费用 ')+fee(previous));
   const {a,b,compare,shift}=period;
   $('legend').replaceChildren(el('span',label(a,b)));
   if(compare) $('legend').append(el('span',label(a-shift,b-shift)));
@@ -299,15 +340,15 @@ function metrics(animate){
     $('legend').firstChild.textContent=hours(a,b);
     $('legend').lastChild.textContent=hours(a-shift,b-shift);
   }else if(preset==='24h'||preset==='1h'||(preset==='custom'&&period.hourly)){
-    $('legend').firstChild.textContent=md(a)+' '+clock.format(a)+' 起';
-    if(compare) $('legend').lastChild.textContent=md(a-shift)+' '+clock.format(a-shift)+' 起';
+    $('legend').firstChild.textContent=t('From ','')+md(a)+' '+clock.format(a)+t('',' 起');
+    if(compare) $('legend').lastChild.textContent=t('From ','')+md(a-shift)+' '+clock.format(a-shift)+t('',' 起');
   }
   const amount=total.requests?fee(total):'—';
   $('amount').setAttribute('aria-label',amount);
   displayNumber($('amount'),amount,animate);
-  $('parts').replaceChildren(...['未缓存输入','缓存读取','输出（含推理）'].map((name,i)=>{
+  $('parts').replaceChildren(...t(['Uncached input','Cached input','Output incl. reasoning'],['未缓存输入','缓存读取','输出（含推理）']).map((name,i)=>{
     const n=[total.input-total.cached,total.cached,total.output][i],td=el('td',short(n));
-    td.title=count(n)+' Token';
+    td.title=tokenCount(n);
     return row(name,[td,total.priced?money(total.parts[i]):'—']);
   }));
   $('hit').textContent=total.input?pct(total.cached/total.input):'—';
@@ -316,9 +357,11 @@ function metrics(animate){
 function when(t){return localISO(t)+' '+clock.format(t)}
 function pricingDetails(){
   const p=doc.pricing;
-  const source=p.checked?'上次核对时间为 '+when(p.checked):'使用 '+p.asOf+' 的内置价格';
-  const issue=p.offline?'本次未能更新价格。':p.unsaved?'本次更新仅在当前窗口有效。':'';
-  $('estimateNote').textContent='按 OpenAI API 标准价估算，'+source+'。'+issue;
+  const source=p.checked?t('Last checked ','上次核对时间为 ')+when(p.checked):
+    t('Using built-in rates from '+p.asOf,'使用 '+p.asOf+' 的内置价格');
+  const issue=p.offline?t(' Could not update rates.','本次未能更新价格。'):
+    p.unsaved?t(' Updated rates are only available in this session.','本次更新仅在当前窗口有效。'):'';
+  $('estimateNote').textContent=t('Estimated at standard OpenAI API rates. ','按 OpenAI API 标准价估算，')+source+t('.','。')+issue;
   const rows=[],limits=new Set();
   let early=false,observed=false;
   for(const [model,summary] of sorted(modelRows)){
@@ -329,12 +372,12 @@ function pricingDetails(){
       const version=versions[idx],next=versions[idx+1];
       const tr=row(model,[rate.input,rate.cached,rate.output].map(v=>v==null?'—':'$'+v));
       const labels=[];
-      if(long){limits.add(version.limit);labels.push('长上下文')}
+      if(long){limits.add(version.limit);labels.push(t('Long context','长上下文'))}
       if(idx>0){
-        labels.push(when(version.from)+' 起');
+        labels.push(t('From ','')+when(version.from)+t('',' 起'));
         if(!version.effective)observed=true;
       }else if(next){
-        labels.push(when(next.from)+' 前');
+        labels.push(t('Before ','')+when(next.from)+t('',' 前'));
         if(!next.effective)observed=true;
       }
       for(const label of labels)tr.firstChild.append(el('small',label));
@@ -342,18 +385,28 @@ function pricingDetails(){
     }
   }
   $('priceRows').replaceChildren(...rows);
-  showMessage('adjust',limits.size===1?'单次输入含缓存超过 '+count([...limits][0])+' 个 Token 时，整次请求按表中的长上下文单价计算。':
-    limits.size?'长上下文单价适用于整次请求，门槛以当期模型规则为准。':'');
-  showMessage('historyNote',(observed?'官方未注明生效日期的调价，从本机首次读到新价时算起。':'')+
-    (early?'早于本机价格记录的用量，按该模型最早可查的单价估算。':''));
-  const incomplete=total.missing?'本期有 '+count(total.missing)+' 个 Token 缺少用量明细或单价。':'';
-  const priorMissing=period.compare && previous.missing?'上期有 '+count(previous.missing)+' 个 Token 未计价。':'';
-  showMessage('unpriced',incomplete||priorMissing?'估算费用和涨跌幅仅按已计价用量计算。'+incomplete+priorMissing:'');
-  $('coverage').textContent='所选时段有 '+count(total.requests)+' 次请求，共 '+count(total.tokens)+' 个 Token。实际费用以账单为准。';
+  const limit=limits.size===1?count([...limits][0]):'';
+  showMessage('adjust',limit?t(
+    'Long-context rates apply to the whole request if input exceeds '+limit+' tokens, including cached input.',
+    '单次输入含缓存超过 '+limit+' 个 Token 时，整次请求按表中的长上下文单价计算。'):
+    limits.size?t('Long-context rates apply to the entire request. Thresholds vary by model and date.',
+      '长上下文单价适用于整次请求，门槛以当期模型规则为准。'):'');
+  showMessage('historyNote',(observed?t('If no effective date is published, new rates apply from the first local check that found them. ',
+    '官方未注明生效日期的调价，从本机首次读到新价时算起。'):'')+
+    (early?t('Earlier usage is estimated at the earliest known rate for that model.',
+    '早于本机价格记录的用量，按该模型最早可查的单价估算。'):''));
+  const incomplete=total.missing?t(' Usage details or rates are missing for '+tokenCount(total.missing)+' in this period.',
+    '本期有 '+count(total.missing)+' 个 Token 缺少用量明细或单价。'):'';
+  const priorMissing=period.compare && previous.missing?t(' The previous period has '+tokenCount(previous.missing)+' without prices.',
+    '上期有 '+count(previous.missing)+' 个 Token 未计价。'):'';
+  showMessage('unpriced',incomplete||priorMissing?t('Estimates and cost changes include priced usage only.',
+    '估算费用和涨跌幅仅按已计价用量计算。')+incomplete+priorMissing:'');
+  $('coverage').textContent=t(count(total.requests)+(total.requests===1?' request':' requests')+' totaling '+tokenCount(total.tokens)+'. Your actual bill may differ.',
+    '所选时段有 '+count(total.requests)+' 次请求，共 '+count(total.tokens)+' 个 Token。实际费用以账单为准。');
 }
 function sorted(map){return [...map].sort((a,b)=>b[1].tokens-a[1].tokens)}
 function distribution(quiet=false){
-  const isProject=group==='projects', key=isProject?'项目':'模型', bin=items.find(x=>x.start===picked);
+  const isProject=group==='projects', key=isProject?t('Project','项目'):t('Model','模型'), bin=items.find(x=>x.start===picked);
   let source=isProject?projectRows:modelRows;
   if(bin){
     source=new Map();
@@ -368,26 +421,29 @@ function distribution(quiet=false){
   clear.hidden=!bin;
   if(bin){
     clear.textContent=bin.name+'  ×';
-    clear.setAttribute('aria-label','取消 '+bin.name+' 的时段筛选');
-    clear.title='恢复整个时段的用量';
+    clear.setAttribute('aria-label',t('Clear filter for '+bin.name,'取消 '+bin.name+' 的时段筛选'));
+    clear.title=t('Show the whole period','恢复整个时段的用量');
   }
   all('[data-group]').forEach(b=>pressed(b,b.dataset.group===group));
   $('nameCol').textContent=key;
-  $('tableTitle').textContent=(bin?bin.name:label(period.a,period.b))+' 按'+key+'统计的用量';
+  $('tableTitle').textContent=(bin?bin.name:label(period.a,period.b))+t(' usage by '+key.toLowerCase(),' 按'+key+'统计的用量');
   const lines=ranked.slice(0,expanded?undefined:5).map(([name,v])=>{
     const share=sum?v.tokens/sum:0;
     const td=el('td',null,'share'),gauge=el('div',null,'gauge'),track=el('div',null,'track'),fill=el('i');
     fill.style.width=share*100+'%';track.append(fill);gauge.append(track,el('span',pct(share)));td.append(gauge);
-    const number=el('td',short(v.tokens));number.title=count(v.tokens)+' Token';
+    const number=el('td',short(v.tokens));number.title=tokenCount(v.tokens);
     const price=el('td',fee(v));
-    return row(name,[td,el('td',count(v.requests),'requests'),number,price]);
+    return row(isProject&&!name?t('Uncategorized','未归类'):name,[td,el('td',count(v.requests),'requests'),number,price]);
   });
   $('rows').replaceChildren(...lines);
   $('empty').hidden=ranked.length>0;
   $('more').hidden=ranked.length<=5;
   $('more').setAttribute('aria-expanded',String(expanded));
-  $('more').textContent=expanded?'收起'+key+'列表':'查看全部 '+ranked.length+' 个'+key;
-  if(!quiet)$('feedback').textContent=$('tableTitle').textContent+'，共 '+ranked.length+' 个'+key+'。';
+  const noun=key.toLowerCase()+(ranked.length===1?'':'s');
+  $('more').textContent=expanded?t('Show less','收起'+key+'列表'):
+    t('Show all '+ranked.length+' '+noun,'查看全部 '+ranked.length+' 个'+key);
+  if(!quiet)$('feedback').textContent=$('tableTitle').textContent+
+    t(', '+ranked.length+' '+noun+'.','，共 '+ranked.length+' 个'+key+'。');
 }
 function axisScale(){
   const max=Math.max(...items.flatMap(x=>[x.tokens,x.prior]));
@@ -398,19 +454,18 @@ function axisScale(){
 }
 function axisLabel(n){
   if(!n)return '0';
-  const divisor=n>=1e8?1e8:n>=1e4?1e4:1;
-  return Number((n/divisor).toFixed(2))+(divisor===1e8?' 亿':divisor===1e4?' 万':'');
+  return short(Number(n.toFixed(2)));
 }
 function hideTip(){$('tip').hidden=true}
 function tip(button,bin){
   const tip=$('tip');
   tip.replaceChildren(el('b',bin.name));
   const current=el('div');
-  current.append(el('span',count(bin.tokens)+' Token'),el('span',bin.priced?money(bin.usd):''));
+  current.append(el('span',tokenCount(bin.tokens)),el('span',bin.priced?money(bin.usd):''));
   tip.append(current);
   if(period.compare){
     const before=el('div');
-    before.append(el('span',md(bin.start-period.shift)+(period.hourly?' '+clock.format(bin.start-period.shift):'')+' 用量'),el('span',count(bin.prior)+' Token'));
+    before.append(el('span',md(bin.start-period.shift)+(period.hourly?' '+clock.format(bin.start-period.shift):'')+t('',' 用量')),el('span',tokenCount(bin.prior)));
     tip.append(before);
   }
   tip.hidden=false;
@@ -446,8 +501,10 @@ function chart(){
     if(!b.isConnected)columns.append(b);
     b.replaceChildren();
     b.tabIndex=(focused?.isConnected?b===focused:picked===null?i===0:x.start===picked)?0:-1;
-    b.setAttribute('aria-label',x.name+' 用量 '+count(x.tokens)+' Token，'+(x.priced?'估算费用 '+money(x.usd)+'，':'')+
-      (period.compare?'上期用量 '+count(x.prior)+' Token，':'')+'筛选下方明细');
+    b.setAttribute('aria-label',x.name+t(' usage ',' 用量 ')+tokenCount(x.tokens)+t(', ','，')+
+      (x.priced?t('estimated cost ','估算费用 ')+money(x.usd)+t(', ','，'):'')+
+      (period.compare?t('previous usage ','上期用量 ')+tokenCount(x.prior)+t(', ','，'):'')+
+      t('filter details below','筛选下方明细'));
     pressed(b,x.start===picked);
     const mark=(tokens,cls)=>{
       const bar=el('i',null,cls);bar.style.height=tokens*100/ceiling+'%';bar.setAttribute('aria-hidden','true');b.append(bar);
@@ -504,8 +561,10 @@ new ResizeObserver(()=>{hideTip();adjustLabels()}).observe($('columns'));
 function stamp(){
   const time=$('stamp'),when=new Date(doc.asOf);
   time.dateTime=when.toISOString();
-  time.replaceChildren(el('span',md(doc.asOf)),document.createTextNode(' '),el('span',clock.format(doc.asOf)+':'+pad(when.getUTCSeconds())),el('span',' 更新','stampLabel'));
-  time.title=localISO(doc.asOf)+' '+clock.format(doc.asOf)+'（本机时间）读取了 '+count(doc.files)+' 份本机日志';
+  const day=el('span',md(doc.asOf),'stampDay'),hm=el('span',clock.format(doc.asOf)+':'+pad(when.getSeconds()));
+  const word=el('span',t('Updated ',' 更新'),'stampLabel');
+  time.replaceChildren(...(zh?[day,' ',hm,word]:[word,day,' ',hm]));
+  time.title=localISO(doc.asOf)+' '+clock.format(doc.asOf)+t(' local time. Read '+count(doc.files)+' local log files.','（本机时间）读取了 '+count(doc.files)+' 份本机日志');
 }
 function render(animate=false,quiet=false){
   if(animate && picked!=null && (preset==='1h'||preset==='24h')){
@@ -533,7 +592,7 @@ function periodHead(){
   let title=relative?presets[active]:'';
   let detail=precise?pair(a,b):label(a,b);
   if(rolling && !offset){
-    detail=preset==='24h'?md(a)+' '+clock.format(a)+' 起':clock.format(a)+' – '+clock.format(b);
+    detail=preset==='24h'?t('From ','')+md(a)+' '+clock.format(a)+t('',' 起'):clock.format(a)+' – '+clock.format(b);
   }
   if(localISO(a).slice(0,4)!==localISO(doc.asOf).slice(0,4)){
     detail=localISO(a).slice(0,4)+'/'+detail;
@@ -542,13 +601,13 @@ function periodHead(){
   $('periodText').textContent=title?detail:'';
   $('periodText').hidden=!title;
   dateButton.disabled=false;
-  dateButton.setAttribute('aria-label','选择时段，'+title+' '+pair(a,b));
+  dateButton.setAttribute('aria-label',t('Choose period, ','选择时段，')+title+' '+pair(a,b));
   $('prevPeriod').disabled=preset==='history' || span(offset-1).end<floorDay(doc.base);
   $('nextPeriod').disabled=preset==='history' || span(offset+1).start>=doc.asOf;
   all('[data-range]').forEach(button=>{
     const k=button.dataset.range;
     button.disabled=k==='yesterday' && floorDay(doc.base)>=floorDay(doc.asOf);
-    button.textContent=current?presets[k]:({today:'当日',yesterday:'前一天',week:'当周',month:'当月'}[k]||presets[k]);
+    button.textContent=current?presets[k]:(t({today:'Latest day',yesterday:'Day before',week:'Latest week',month:'Latest month'},{today:'当日',yesterday:'前一天',week:'当周',month:'当月'})[k]||presets[k]);
     pressed(button,active===k);
   });
 }
@@ -626,14 +685,14 @@ $('dateForm').onsubmit=e=>{
   if(!edited){closeDates();return}
   const start=$('fromTime'),end=$('toTime');
   if(!start.validity.valid||!end.validity.valid){
-    showMessage('invalid','请填写完整的开始时间和结束时间。');return;
+    showMessage('invalid',t('Enter both start and end times.','请填写完整的开始时间和结束时间。'));return;
   }
   const a=wallTime(draftDays[0],start.value);
   const b=(draftFull?nextDay(midnight(draftDays[1])):wallTime(draftDays[1],end.value)+60000)-1;
-  if(!Number.isFinite(a)||!Number.isFinite(b)){showMessage('invalid','所选时间在本机时区不存在，请重新选择。');return;}
-  if(b<a){showMessage('invalid','结束时间不能早于开始时间。');return;}
+  if(!Number.isFinite(a)||!Number.isFinite(b)){showMessage('invalid',t('Choose a time that exists in your local time zone.','所选时间在本机时区不存在，请重新选择。'));return;}
+  if(b<a){showMessage('invalid',t('End time must be on or after start time.','结束时间不能早于开始时间。'));return;}
   if(a>doc.asOf || (!draftFull && b>=doc.asOf+60000)){
-    showMessage('invalid','本机用量只更新到 '+md(doc.asOf)+' '+clock.format(doc.asOf)+'。');return;
+    showMessage('invalid',t('Usage is available through ','本机用量只更新到 ')+md(doc.asOf)+' '+clock.format(doc.asOf)+t('.','。'));return;
   }
   custom=[a,b];closeDates();changePeriod('custom');
 };
@@ -713,6 +772,13 @@ function advanceTime(now){
     stamp();
   }
 }
+function updateWarnings({inaccessible,skipped}){
+  const warnings=[];
+  if(inaccessible)warnings.push(t('Could not read '+inaccessible+(inaccessible===1?' file or folder':' files or folders'),inaccessible+' 个文件或目录无法读取'));
+  if(skipped)warnings.push(t('Skipped '+skipped+(skipped===1?' record':' records'),skipped+' 条用量记录无法统计'));
+  const notice=warnings.length?warnings.join(t('. ','，'))+t('. Usage may be incomplete.','，统计结果可能不完整。'):'';
+  if($('notice').textContent!==notice)showMessage('notice',notice);
+}
 async function refresh(auto=false){
   if(working){if(!auto)manualQueued=true;return}
   clearTimeout(pollTimer);
@@ -721,8 +787,8 @@ async function refresh(auto=false){
   const btn=$('refresh');
   if(!auto){
     btn.disabled=true;btn.dataset.busy='true';btn.setAttribute('aria-busy','true');
-    $('feedback').textContent='正在读取本机用量。';showMessage('notice','');
-    if(!doc)intro('正在读取本机用量','首次打开需要整理本机的 Codex 日志。',false);
+    $('feedback').textContent=t('Reading local usage.','正在读取本机用量。');showMessage('notice','');
+    if(!doc)intro(t('Reading local usage','正在读取本机用量'),t('The first scan of your Codex logs may take a moment.','首次打开需要整理本机的 Codex 日志。'),false);
   }
   try{
     const headers={'X-CodexUsage':'local'};
@@ -739,25 +805,23 @@ async function refresh(auto=false){
     }else if(!latest.records.length){
       doc=null;$('dashboard').hidden=true;
       for(const id of ['prevPeriod','nextPeriod','dateButton'])$(id).disabled=true;
-      intro(latest.files?'还没有可统计的用量':'没有找到本机 Codex 日志',
-        latest.files?'当前日志没有可用的 Token 记录。完成一次 Codex 任务后再刷新。':'请在这台电脑上使用一次 Codex，然后刷新。自定义日志目录可通过 CODEX_HOME 指定。',true);
+      intro(latest.files?t('No usage yet','还没有可统计的用量'):t('No local Codex logs found','没有找到本机 Codex 日志'),
+        latest.files?t('These logs have no token counts yet. Complete a Codex task, then refresh.','当前日志没有可用的 Token 记录。完成一次 Codex 任务后再刷新。'):t('Run a Codex task on this computer, then refresh. For a custom log directory, set CODEX_HOME.','请在这台电脑上使用一次 Codex，然后刷新。自定义日志目录可通过 CODEX_HOME 指定。'),true);
     }else{
       if(lastPrices && (lastPrices.checked||0)>=(latest.pricing.checked||0))latest.pricing=lastPrices;
       accept(latest,!!doc,auto);
       $('intro').hidden=true;
-      if(!auto)$('feedback').textContent='用量已更新，合计 '+count(total.tokens)+' 个 Token。';
+      if(!auto)$('feedback').textContent=t('Updated usage, ','用量已更新，合计 ')+tokenCount(total.tokens)+t('.','。');
     }
     usageRevision=latest.revision||0;
-    const warnings=[];
-    if(latest.inaccessible)warnings.push(latest.inaccessible+' 个文件或目录无法读取');
-    if(latest.skipped)warnings.push(latest.skipped+' 条用量记录无法统计');
-    const notice=warnings.length?warnings.join('，')+'，统计结果可能不完整。':'';
-    if($('notice').textContent!==notice)showMessage('notice',notice);
+    updateWarnings(latest);
   }catch(err){
     usageRevision=0;
-    const message=err.reason||'无法完成用量统计，请稍后重试。';
-    if(!doc)intro('读取失败',message,true);
-    else if($('notice').hidden || !auto)showMessage('notice',message+'仍显示上次读取的用量。');
+    const message=err.reason==='no_directory'?t('Cannot locate the Codex log directory.','无法定位本机 Codex 日志。'):
+      err.reason?t('Check access to the Codex logs and compressed files.','无法读取 Codex 日志，请检查目录权限和压缩文件。'):
+      t('Could not calculate usage. Please try again.','无法完成用量统计，请稍后重试。');
+    if(!doc)intro(t('Could not read usage','读取失败'),message,true);
+    else if($('notice').hidden || !auto)showMessage('notice',message+t(' Showing the last available totals.','仍显示上次读取的用量。'));
   }finally{
     working=false;
     if(!auto){
@@ -777,4 +841,26 @@ document.addEventListener('visibilitychange',()=>{
   else{refresh(true);checkPrices()}
 });
 setInterval(checkPrices,15*60*1000);
-refresh();
+
+async function language(next){
+  const button=$('language');
+  button.disabled=true;
+  try{
+    const headers={'X-CodexUsage':'local'};
+    if(next)headers['X-Language']=next;
+    const response=await fetch('/language',{method:'POST',headers,cache:'no-store'});
+    if(!response.ok)throw new Error();
+    const result=await response.json();
+    if(!['en','zh'].includes(result.language))throw new Error();
+    localize(result.language==='zh');
+    if(doc){render();updateWarnings(doc)}
+    if(result.unsaved)showMessage('notice',t('Language changed for this session only.','语言选择仅在本次打开期间有效。'));
+  }catch{
+    if(next)showMessage('notice',t('Could not switch languages. Try again.','切换语言失败，请重试。'));
+  }finally{
+    button.disabled=false;
+    if(!doc)refresh();
+  }
+}
+$('language').onclick=()=>language(zh?'en':'zh');
+language();

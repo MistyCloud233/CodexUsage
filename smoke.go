@@ -64,7 +64,7 @@ func init() {
 					}
 					fmt.Fprint(w, "ready")
 				case "/passed":
-					finish(0, "PASS native start, no logs, refresh, local totals, calendar, switch, auto pricing, details, live usage, units")
+					finish(0, "PASS native start, no logs, refresh, local totals, calendar, switch, auto pricing, details, live usage, bilingual units")
 				case "/failed":
 					finish(1, "Webview error: "+r.URL.Query().Get("reason"))
 				default:
@@ -85,7 +85,7 @@ window.addEventListener('load',async()=>{
   for(let i=0;i<100;i++){if(test())return;await new Promise(resolve=>setTimeout(resolve,100))}
   throw Error(tag+' '+id('notice').textContent+' '+id('introTitle').textContent)
  }
- await until(()=>!id('tryAgain').hidden && id('introTitle').textContent.includes('没有找到'),'empty');
+ await until(()=>!id('tryAgain').hidden && id('introTitle').textContent.includes('No local Codex logs'),'empty');
  await fetch('/fixture');
  id('tryAgain').click();
  await until(()=>!id('dashboard').hidden && !id('refresh').disabled,'refresh');
@@ -97,16 +97,24 @@ window.addEventListener('load',async()=>{
  await until(()=>id('amount').textContent==='$0.01','automatic model cost');
  if(id('priceButton').textContent.trim()||!id('priceButton').querySelector('circle')||id('prices').open)throw Error('price icon');
  id('priceButton').click();
- if(!id('prices').open||!id('priceRows').textContent.includes('$20')||!id('estimateNote').textContent.includes('上次核对'))throw Error('pricing details');
+ if(!id('prices').open||!id('priceRows').textContent.includes('$20')||!id('estimateNote').textContent.includes('Last checked'))throw Error('pricing details');
  id('closePrice').click();
  id('refresh').click();
  await until(()=>!id('refresh').disabled,'second refresh');
  if(!id('rows').textContent.includes('gpt-fixture')||id('tokenTotal').textContent!=='457'||id('amount').textContent!=='$0.01')throw Error('retention');
  await fetch('/append');
  await until(()=>id('tokenTotal').textContent==='1,001,457','live append');
- if(id('amount').textContent!=='$15.11'||id('tokenShort').dataset.value!=='100.15'||id('tokenShort').dataset.unit!=='万')throw Error('live price or short form');
+ if(id('amount').textContent!=='$15.11'||id('tokenShort').dataset.unit!=='M')throw Error('live price or short form');
  await until(()=>!id('tokenTotal').querySelector('.reel'),'reel completion');
  if(!id('rows').textContent.includes('gpt-fixture'))throw Error('live grouping');
+ const unitsMatch=cases=>cases.every(([value,expected])=>short(value)===expected);
+ if(!unitsMatch([[999,'999'],[1000,'1k'],[999999,'999.99k'],[1e6,'1M'],[1e9,'1B']]))throw Error('English units');
+ id('language').click();
+ await until(()=>document.documentElement.lang==='zh-CN','Chinese language');
+ if(!unitsMatch([[9999,'9,999'],[10000,'1 万'],[99999999,'9999.99 万'],[1e8,'1 亿'],[1e12,'1 万亿']]))throw Error('Chinese units');
+ if(id('tokenShort').dataset.value!=='100.15'||id('tokenShort').dataset.unit!=='万'||!id('rows').textContent.includes('gpt-fixture')||!id('estimateNote').textContent.includes('上次核对'))throw Error('Chinese dashboard');
+ id('language').click();
+ await until(()=>document.documentElement.lang==='en' && id('usageTitle').textContent==='Token usage','English language');
  await fetch('/passed');
 });
 `

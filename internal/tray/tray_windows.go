@@ -15,21 +15,33 @@ func install(icon []byte, updates <-chan counter, show, quit func()) func() {
 		systray.Run(func() {
 			systray.SetIcon(icon)
 			systray.SetTooltip("CodexUsage")
-			total := systray.AddMenuItem("正在读取今日用量", "")
+			total := systray.AddMenuItem("Reading today’s usage", "")
 			total.Disable()
 			systray.AddSeparator()
-			open := systray.AddMenuItem("打开看板", "")
-			exit := systray.AddMenuItem("退出 CodexUsage", "")
+			open := systray.AddMenuItem("Open dashboard", "")
+			exit := systray.AddMenuItem("Quit CodexUsage", "")
 			go func() {
+				chinese := false
 				for {
 					select {
 					case <-stop:
 						return
 					case value := <-updates:
-						label := "今日用量  " + value.full + " Token"
-						tip := "CodexUsage  今日用量 " + value.short + " Token"
+						today, unit := "Today  ", " tokens"
+						openLabel, quitLabel := "Open dashboard", "Quit CodexUsage"
+						if value.chinese {
+							today, unit = "今日用量  ", " Token"
+							openLabel, quitLabel = "打开看板", "退出 CodexUsage"
+						}
+						if chinese != value.chinese {
+							chinese = value.chinese
+							open.SetTitle(openLabel)
+							exit.SetTitle(quitLabel)
+						}
+						label := today + value.full + unit
+						tip := "CodexUsage  " + today + value.short + unit
 						if value.short == "—" {
-							label = "暂时无法读取今日用量"
+							label = today + value.full
 							tip = "CodexUsage  " + label
 						}
 						total.SetTitle(label)

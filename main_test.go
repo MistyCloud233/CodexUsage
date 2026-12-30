@@ -23,7 +23,7 @@ func TestEnvironment(t *testing.T) {
 	}
 }
 func TestEmpty(t *testing.T) {
-	h := refreshHandler(usage.New(t.TempDir(), t.TempDir()), t.TempDir())
+	h := refreshHandler(usage.New(t.TempDir(), t.TempDir()), t.TempDir(), newLanguage(t.TempDir()))
 	req := httptest.NewRequest("POST", "/refresh", nil)
 	req.Header.Set("X-CodexUsage", "local")
 	w := httptest.NewRecorder()
@@ -34,5 +34,30 @@ func TestEmpty(t *testing.T) {
 	}
 	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &data) != nil || len(data.Records) != 0 || len(data.Pricing.Models) == 0 {
 		t.Fatal("invalid empty response")
+	}
+}
+
+func TestLocalLanguage(t *testing.T) {
+	dir := t.TempDir()
+	pref := newLanguage(dir)
+	if pref.chinese.Load() {
+		t.Fatal("default must be English")
+	}
+	h := refreshHandler(usage.New(t.TempDir(), t.TempDir()), dir, pref)
+	for _, tc := range []struct {
+		language string
+		code     int
+		zh       bool
+	}{
+		{"", 200, false}, {"zh", 200, true}, {"bad", 400, true}, {"en", 200, false},
+	} {
+		r := httptest.NewRequest("POST", "/language", nil)
+		r.Header.Set("X-CodexUsage", "local")
+		r.Header.Set("X-Language", tc.language)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != tc.code || pref.chinese.Load() != tc.zh || newLanguage(dir).chinese.Load() != tc.zh {
+			t.Fatalf("language %q returned %d", tc.language, w.Code)
+		}
 	}
 }

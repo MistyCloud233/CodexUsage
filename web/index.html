@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -12,18 +12,19 @@
 <header>
   <div class="wrap toolbar">
     <h1>CodexUsage</h1>
-    <div class="period" role="group" aria-label="查看时段">
-      <button id="prevPeriod" disabled aria-label="上一时段" title="上一时段"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></svg></button>
+    <div class="period" role="group" aria-label="Date range" data-zh-aria-label="查看时段">
+      <button id="prevPeriod" disabled aria-label="Previous period" data-zh-aria-label="上一时段" title="Previous period" data-zh-title="上一时段"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></svg></button>
       <button id="dateButton" popovertarget="dates" aria-haspopup="dialog" disabled>
         <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="16" rx="3"/><path d="M8 3v4m8-4v4M4 10h16"/></svg>
-        <span id="periodName">近 7 天</span><span id="periodText"></span>
+        <span id="periodName" data-zh="近 7 天">Last 7 days</span><span id="periodText"></span>
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
       </button>
-      <button id="nextPeriod" disabled aria-label="下一时段" title="下一时段"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></svg></button>
+      <button id="nextPeriod" disabled aria-label="Next period" data-zh-aria-label="下一时段" title="Next period" data-zh-title="下一时段"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></svg></button>
     </div>
     <div class="sync">
-      <time id="stamp">正在读取本机用量</time>
-      <button id="refresh" aria-label="刷新用量">
+      <time id="stamp">Reading local usage</time>
+      <button id="language" disabled lang="zh-CN" aria-label="切换到中文">中文</button>
+      <button id="refresh" aria-label="Refresh usage" data-zh-aria-label="刷新用量">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8.2 8.2 0 0 0-14-4L3.5 9M3.5 3.5V9H9M4 14a8.2 8.2 0 0 0 14 4l2.5-3M20.5 20.5V15H15"/></svg>
       </button>
     </div>
@@ -33,18 +34,18 @@
   <div role="status" class="sr" id="feedback"></div>
   <div role="alert" id="notice" hidden></div>
   <section id="intro" role="status">
-    <h2 id="introTitle">正在读取本机用量</h2>
-    <p id="introBody">首次打开需要整理本机的 Codex 日志。</p>
-    <button id="tryAgain" hidden>重新读取</button>
+    <h2 id="introTitle" data-zh="正在读取本机用量">Reading local usage</h2>
+    <p id="introBody" data-zh="首次打开需要整理本机的 Codex 日志。">The first scan of your Codex logs may take a moment.</p>
+    <button id="tryAgain" hidden data-zh="重新读取">Try again</button>
   </section>
-  <noscript>请启用 JavaScript 以查看本机用量。</noscript>
+  <noscript data-zh="请启用 JavaScript 以查看本机用量。">Enable JavaScript to view usage.</noscript>
   <main id="dashboard" hidden>
     <div class="overview">
       <section class="trend" aria-labelledby="usageTitle">
         <div class="headline">
           <div>
             <div class="metric-heading">
-              <h2 id="usageTitle">Token 用量</h2>
+              <h2 id="usageTitle" data-zh="Token 用量">Token usage</h2>
               <span id="delta" class="change" role="img" tabindex="0" hidden>
                 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 14V2m-5 5 5-5 5 5"/></svg>
                 <span class="explain"></span><span class="percentage"></span>
@@ -56,14 +57,14 @@
         </div>
         <div id="chart">
           <div id="ticks" aria-hidden="true"></div>
-          <div id="columns" role="group" aria-label="按时段查看用量"></div>
+          <div id="columns" role="group" aria-label="Usage by time" data-zh-aria-label="按时段查看用量"></div>
           <div id="tip" aria-hidden="true" hidden></div>
         </div>
       </section>
       <section class="fees" aria-labelledby="feeTitle">
         <div class="metric-heading">
-          <h2 id="feeTitle">API 估算费用</h2>
-          <button id="priceButton" aria-label="计价明细" aria-haspopup="dialog" aria-controls="prices">
+          <h2 id="feeTitle" data-zh="API 估算费用">Estimated API cost</h2>
+          <button id="priceButton" aria-label="Pricing details" data-zh-aria-label="计价明细" aria-haspopup="dialog" aria-controls="prices">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.25"/><path d="M9.3 9.2a2.77 2.77 0 0 1 5.47.61c0 2.27-2.77 2.17-2.77 4.15"/><circle cx="12" cy="17" r=".95" fill="currentColor" stroke="none"/></svg>
           </button>
           <span id="feeDelta" class="change" role="img" tabindex="0" hidden>
@@ -73,79 +74,79 @@
         </div>
         <div class="metric"><strong id="amount"></strong></div>
         <table class="charges">
-          <caption class="sr">按 OpenAI API 标准单价估算的分项费用</caption>
-          <thead><tr><th scope="col">类别</th><th scope="col">Token</th><th scope="col">费用</th></tr></thead>
+          <caption class="sr" data-zh="按 OpenAI API 标准单价估算的分项费用">Estimated costs at standard OpenAI API rates</caption>
+          <thead><tr><th scope="col" data-zh="类别">Category</th><th scope="col" data-zh="Token">Tokens</th><th scope="col" data-zh="费用">Cost</th></tr></thead>
           <tbody id="parts"></tbody>
         </table>
-        <div class="cache"><span>输入缓存命中率</span><span id="hit"></span></div>
+        <div class="cache"><span data-zh="输入缓存命中率">Input cache hit rate</span><span id="hit"></span></div>
       </section>
     </div>
-    <section class="breakdown" aria-label="用量分布">
+    <section class="breakdown" aria-label="Usage breakdown" data-zh-aria-label="用量分布">
       <div class="break-head">
-        <div class="switch" role="group" aria-label="用量分组">
-          <button data-group="projects" aria-pressed="true">项目用量</button>
-          <button data-group="models" aria-pressed="false">模型用量</button>
+        <div class="switch" role="group" aria-label="Group usage by" data-zh-aria-label="用量分组">
+          <button data-group="projects" aria-pressed="true" data-zh="项目用量">Projects</button>
+          <button data-group="models" aria-pressed="false" data-zh="模型用量">Models</button>
         </div>
         <button class="reset" id="selection" hidden></button>
       </div>
       <table class="ranks">
         <caption id="tableTitle" class="sr"></caption>
         <thead><tr>
-          <th scope="col" id="nameCol">项目</th>
-          <th scope="col" class="share">用量占比</th>
-          <th scope="col" class="requests">请求次数</th>
-          <th scope="col">Token</th>
-          <th scope="col">估算费用</th>
+          <th scope="col" id="nameCol" data-zh="项目">Project</th>
+          <th scope="col" class="share" data-zh="用量占比">Share</th>
+          <th scope="col" class="requests" data-zh="请求次数">Requests</th>
+          <th scope="col" data-zh="Token">Tokens</th>
+          <th scope="col" data-zh="估算费用">Est. cost</th>
         </tr></thead>
         <tbody id="rows"></tbody>
       </table>
-      <div id="empty" hidden>这段时间没有用量记录。</div>
+      <div id="empty" hidden data-zh="这段时间没有用量记录。">No usage in this period.</div>
       <button id="more" class="plain" aria-controls="rows" hidden></button>
     </section>
   </main>
 </div>
-<div id="dates" popover="auto" role="dialog" aria-label="选择日期和时间">
+<div id="dates" popover="auto" role="dialog" aria-label="Choose dates and times" data-zh-aria-label="选择日期和时间">
   <div class="picker">
-    <div class="quick" role="group" aria-label="常用时段">
-      <button data-range="today">今天</button>
-      <button data-range="yesterday">昨天</button>
-      <button data-range="1h">近 1 小时</button>
-      <button data-range="24h">近 24 小时</button>
-      <button data-range="7">近 7 天</button>
-      <button data-range="30">近 30 天</button>
-      <button data-range="week">本周</button>
-      <button data-range="month">本月</button>
-      <button data-range="history">全部记录</button>
+    <div class="quick" role="group" aria-label="Presets" data-zh-aria-label="常用时段">
+      <button data-range="today" data-zh="今天">Today</button>
+      <button data-range="yesterday" data-zh="昨天">Yesterday</button>
+      <button data-range="1h" data-zh="近 1 小时">Last hour</button>
+      <button data-range="24h" data-zh="近 24 小时">Last 24 hours</button>
+      <button data-range="7" data-zh="近 7 天">Last 7 days</button>
+      <button data-range="30" data-zh="近 30 天">Last 30 days</button>
+      <button data-range="week" data-zh="本周">This week</button>
+      <button data-range="month" data-zh="本月">This month</button>
+      <button data-range="history" data-zh="全部记录">All time</button>
     </div>
     <form id="dateForm" novalidate>
-      <calendar-range id="calendar" locale="zh-CN" first-day-of-week="1">
-        <svg slot="previous" aria-label="上个月" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></svg>
+      <calendar-range id="calendar" locale="en-US" first-day-of-week="1">
+        <svg slot="previous" aria-label="Previous month" data-zh-aria-label="上个月" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></svg>
         <calendar-heading slot="heading" month="long" year="numeric"></calendar-heading>
-        <svg slot="next" aria-label="下个月" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></svg>
+        <svg slot="next" aria-label="Next month" data-zh-aria-label="下个月" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></svg>
         <calendar-month></calendar-month>
       </calendar-range>
       <div class="bounds">
-        <label>开始时间<span><output id="fromDay"></output><input type="time" id="fromTime" lang="en-GB" aria-label="开始时间" required></span></label>
-        <label>结束时间<span><output id="toDay"></output><input type="time" id="toTime" lang="en-GB" aria-label="结束时间" required></span></label>
+        <label><b data-zh="开始时间">Start time</b><span><output id="fromDay"></output><input type="time" id="fromTime" lang="en-GB" aria-label="Start time" data-zh-aria-label="开始时间" required></span></label>
+        <label><b data-zh="结束时间">End time</b><span><output id="toDay"></output><input type="time" id="toTime" lang="en-GB" aria-label="End time" data-zh-aria-label="结束时间" required></span></label>
       </div>
       <p id="invalid" role="alert" hidden></p>
       <div class="actions">
-        <button id="fullDays" type="button">全天</button>
-        <button id="cancelDate" type="button">取消</button>
-        <button class="primary" type="submit">应用</button>
+        <button id="fullDays" type="button" data-zh="全天">Full days</button>
+        <button id="cancelDate" type="button" data-zh="取消">Cancel</button>
+        <button class="primary" type="submit" data-zh="应用">Apply</button>
       </div>
     </form>
   </div>
 </div>
 <dialog id="prices" aria-labelledby="priceTitle">
   <div class="section-head">
-    <h2 id="priceTitle">计价明细</h2>
-    <button id="closePrice" class="close" aria-label="关闭计价明细"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button>
+    <h2 id="priceTitle" data-zh="计价明细">Pricing details</h2>
+    <button id="closePrice" class="close" aria-label="Close pricing details" data-zh-aria-label="关闭计价明细"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button>
   </div>
   <p id="estimateNote" role="status"></p>
   <table>
-    <caption>每百万 Token 的美元单价</caption>
-    <thead><tr><th scope="col">模型</th><th scope="col">未缓存输入</th><th scope="col">缓存读取</th><th scope="col">输出</th></tr></thead>
+    <caption data-zh="每百万 Token 的美元单价">USD per million tokens</caption>
+    <thead><tr><th scope="col" data-zh="模型">Model</th><th scope="col" data-zh="未缓存输入">Uncached input</th><th scope="col" data-zh="缓存读取">Cached input</th><th scope="col" data-zh="输出">Output</th></tr></thead>
     <tbody id="priceRows"></tbody>
   </table>
   <p id="adjust" hidden></p>

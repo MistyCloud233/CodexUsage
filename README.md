@@ -1,68 +1,75 @@
-# CodexUsage
+# CodexUsage — OpenAI Codex token usage tracker
 
-在自己的电脑上查看 Codex 用了多少 Token、哪些项目用得最多，以及按 API 标准单价估算的费用。打开应用即可读取本机记录，无需登录、API Key 或命令行。
+English　[简体中文](README.zh-CN.md)
 
-## 下载
+See how many tokens you used in Codex CLI and the Codex app, which projects used them, and what the same usage would cost at standard API rates. CodexUsage reads local logs on macOS and Windows. No terminal, sign-in, or API key required.
 
-| 系统 | 安装包 | 打开方式 |
-| --- | --- | --- |
-| macOS 14 及以上，Apple 芯片和 Intel 通用 | [下载 DMG](https://github.com/MistyCloud233/CodexUsage/releases/latest/download/CodexUsage-macOS-universal.dmg) 或 [下载 ZIP](https://github.com/MistyCloud233/CodexUsage/releases/latest/download/CodexUsage-macOS-universal.zip) | 打开 DMG，将 CodexUsage 拖入「应用程序」，然后双击打开。也可以解压 ZIP 后打开应用。 |
-| Windows 10 / 11，Intel 或 AMD 处理器 | [下载 x64 版](https://github.com/MistyCloud233/CodexUsage/releases/latest/download/CodexUsage-Windows-x64.exe) | 双击 EXE 运行 |
-| Windows 11，ARM 处理器 | [下载 ARM64 版](https://github.com/MistyCloud233/CodexUsage/releases/latest/download/CodexUsage-Windows-arm64.exe) | 双击 EXE 运行。此版本尚未在 ARM 设备上实测。 |
+**[Download for macOS](https://github.com/MistyCloud233/CodexUsage/releases/latest/download/CodexUsage-macOS-universal.dmg)**　 **[Windows x64](https://github.com/MistyCloud233/CodexUsage/releases/latest/download/CodexUsage-Windows-x64.exe)**　 **[Windows ARM64](https://github.com/MistyCloud233/CodexUsage/releases/latest/download/CodexUsage-Windows-arm64.exe)**
 
-[查看发布说明和 SHA-256 校验值](https://github.com/MistyCloud233/CodexUsage/releases/latest)
+**Check today’s total** in the Mac menu bar or Windows system tray, even with the dashboard closed.<br>
+**Estimate API costs** with a daily check for OpenAI pricing changes and a local price history.<br>
+**Keep your work private.** Usage analysis runs offline. Logs, prompts, and project names stay on your computer.
 
-Mac 版采用本地签名，尚未获得 Apple 开发者 ID 签名和公证。Windows 版尚无发布者签名。首次运行可能会出现系统安全提示。请确认下载来源，遇到验证问题时参阅 [Apple 的说明](https://support.apple.com/zh-cn/guide/mac-help/mh40616/mac)。Windows 版使用 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)，缺少该组件时系统会提示安装。
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="assets/preview.png">
+  <img src="assets/demo.gif" alt="CodexUsage live token counter and API cost estimate, filtering a day by project and model, then checking the macOS menu bar total">
+</picture>
 
-![CodexUsage 桌面应用的深色界面，展示一周用量、费用明细和项目分布](assets/preview.png)
+*Eight-second demo with sample data and an enlarged view of the Mac menu.*
 
-上图使用模拟数据。首次打开时，应用会读取当前用户的 Codex 日志。日志较多时，首次统计需要一些时间。
+## Install
 
-## 查看用量
+| System | What to do |
+| --- | --- |
+| macOS 14 or later, Apple silicon or Intel | Open the DMG, drag CodexUsage into Applications, then eject the disk image. A [universal ZIP](https://github.com/MistyCloud233/CodexUsage/releases/latest/download/CodexUsage-macOS-universal.zip) is also available. |
+| Windows 10 or 11, Intel or AMD | Open the x64 EXE. |
+| Windows 11 on Arm | Open the ARM64 EXE. This build has not been tested on an Arm device. |
 
-看板可见时约每两秒检查一次本机日志。Codex 写入新用量后，Token 总量和估算费用会逐位滚动。系统开启「减少动态效果」时，数字会直接更新。
+[Release notes and SHA-256 checksums](https://github.com/MistyCloud233/CodexUsage/releases/latest)
 
-默认显示完整的 Token 数。鼠标移到总量上，或用 Tab 键聚焦时，满一万按万显示，满一亿按亿显示。移开鼠标或移走焦点后恢复完整数字。
+The Mac build is signed locally and has not been notarized by Apple. The Windows builds have no publisher signature. Your operating system may show a warning on first launch. Verify the download source and see [Apple’s guidance](https://support.apple.com/102445) if needed. Windows requires [Microsoft Edge WebView2](https://developer.microsoft.com/microsoft-edge/webview2/).
 
-两个标题旁的箭头分别表示 Token 用量和估算费用相对上期的变化。悬停在百分比上可展开文字说明。缺少可比时段或上期为零时，不显示对应百分比。
+## Track token usage by project and model
 
-Mac 菜单栏的方形图标在柱状图正上方显示今日用量。Windows 将简写放在托盘图标的悬停提示里。K、M、B 分别表示千、百万、十亿。点击图标可查看从本机今天零点起的完整 Token 数。日期筛选只影响主看板。关闭窗口后应用仍在后台更新，点击「打开看板」可返回，选择「退出 CodexUsage」可完全退出。
+Open the app after running a Codex task. The first scan can take a moment. While the dashboard is visible, it checks for new usage about every two seconds. Use the refresh icon to rescan immediately.
 
-点击顶部日期，选择今天、昨天、近 1 小时、近 24 小时、近 7 天、近 30 天、本周、本月或全部记录。也可以在日历上点选起止日期，填入时间后点击「应用」。左右箭头切换相邻时段，日期按本机时区计算。
+Choose a date range, or set exact start and end times in your local time zone. Select a bar to filter the table to that interval, then switch between **Projects** and **Models**. Select the same bar again to clear the filter. Each arrow compares its own metric with the previous period. Hover for the direction of change.
 
-点击图中的柱子，下方会列出对应时段的项目。可以切换到「模型用量」，也可以取消时段筛选，回到整个区间。右上角的刷新图标会更新日志，保留当前时间范围和分组。
+The main counter shows the exact total. Hover or focus it to see a compact value. English uses **k, M, B** for thousands, millions, and billions. Choose **中文** in the toolbar for **万, 亿, 万亿**. Choose **EN** to switch back. The app remembers your choice.
 
-点击「API 估算费用」旁的圈问号可查看计价明细，包括所选时段的模型单价、上次核对时间和未计价的 Token 数。估算费用仅包含有明细且能查到单价的用量。实际支出以账单为准。
+The Mac menu bar displays today's count above the bars. On Windows, hover over the tray icon. Click either icon for the full count since local midnight. Changing the chart range leaves this daily counter unchanged. Choose **Quit CodexUsage** in the menu to exit completely.
+
+## How API cost estimates work
+
+The dashboard estimates the API equivalent of your usage. Your subscription price, remaining quota, and actual bill can differ. Open the circled question mark beside **Estimated API cost** to check rates, the last successful update, and tokens without a price.
 
 <details>
-<summary>计价明细</summary>
+<summary>Price history, cached input, and missing rates</summary>
 
-启动时先使用本机保存的价格或[内置价格表](web/pricing.json)，再从 [OpenAI 官方价格文档](https://developers.openai.com/api/docs/pricing.md)读取文本模型和 Codex 的 Standard 单价。按本机日期每天成功核对一次。应用保持打开时也会检查是否跨日。下载失败或表格无法识别时继续使用原价，约 15 分钟后重试。新模型出现在支持的标准价表后，应用会重新估算本机已有用量。
+CodexUsage starts with the saved price table or the [bundled rates](web/pricing.json). It checks [OpenAI’s public pricing document](https://developers.openai.com/api/docs/pricing.md) daily. After a successful check it waits until the next local day. If the check fails, it keeps the existing rates and retries after about 15 minutes. New models become eligible when their standard text rates appear in a supported format. A change to the source format or billing rules may require an app update.
 
-调价有明确的生效日期时按该日期计算，否则从本机首次读到新价时算起。更早的记录保留原价，早于首份价格记录的用量按该模型最早可查的价格估算。历史记录只覆盖本机保存的价格版本。官方更改表格结构或计费方式时，可能需要更新应用。
+A published effective date takes precedence. Otherwise, a rate change applies from the first time this computer observes it. Earlier usage is estimated at the earliest known rate for the model.
 
-未缓存输入、缓存读取、输出分别计价。缓存读取已包含在输入量里，推理输出已包含在输出量里。达到长上下文条件时整次请求使用对应单价。估算不包含工具调用、专门的缓存写入费或非标准服务档位的差价。
+Uncached input, cached input, and output are priced separately. Cached input is already included in input, and reasoning tokens are included in output. Long-context rates apply to the entire request when the model threshold is exceeded. Tool charges, separate cache writes, and nonstandard service tiers are excluded. Cost comparisons use priced usage only.
 
 </details>
 
-## 数据范围与隐私
+## Local logs and privacy
 
-CodexUsage 在本机读取会话目录中的 JSONL 和 Zstandard 压缩日志。默认位置是 macOS 的 `~/.codex` 和 Windows 的 `%USERPROFILE%\.codex`。如果启动应用的环境设置了 `CODEX_HOME`，则使用该目录。应用会扫描 `sessions` 和 `archived_sessions`。
+CodexUsage reads JSONL and Zstandard-compressed logs in `sessions` and `archived_sessions` under `~/.codex` on macOS or `%USERPROFILE%\.codex` on Windows. Set `CODEX_HOME` in the app’s environment to use a different location. Only records available on this computer are counted. Deleted sessions, usage from other devices, and calls missing from the logs can make totals differ from other reports.
 
-统计仅覆盖这台电脑上有日志的会话。其他设备的用量、已删除的记录或未写入日志的调用无法计入。项目根据日志中的工作目录归类。未找到数据时，请先在本机完成一次 Codex 任务，再点击刷新。
+The app does not start a local website. Price checks fetch the same public document for everyone without sending your usage, model list, projects, or conversations. The local cache includes project names, counts, timestamps, model IDs, and identifiers for deduplication. It does not contain conversation text.
 
-核对价格时仅下载同一份公开文档，不会将模型名称、项目、日志或用量发送给 OpenAI。历史价格保存在 macOS 的 `~/Library/Application Support/CodexUsage/prices-v1.json` 或 Windows 的 `%APPDATA%\CodexUsage\prices-v1.json`。删除该文件会丢失本机记录的历次调价。
+| System | Settings and price history | Rebuildable usage cache |
+| --- | --- | --- |
+| macOS | `~/Library/Application Support/CodexUsage` | `~/Library/Caches/CodexUsage` |
+| Windows | `%APPDATA%\CodexUsage` | `%LOCALAPPDATA%\CodexUsage` |
 
-应用不需要启动本地网站，不会上传会话或用量数据。为了加快后续读取，应用会缓存 Token 数、时间、模型、项目名和用于去重的标识摘要，不保存对话正文。缓存包含项目名，请勿公开分享。退出后可以删除以下目录，下一次打开时将重新生成缓存。
+Keep `prices-v1.json` to preserve price history. Quit the app before clearing the cache. Avoid sharing either directory publicly.
 
-| 系统 | 缓存目录 |
-| --- | --- |
-| macOS | `~/Library/Caches/CodexUsage` |
-| Windows | `%LOCALAPPDATA%\CodexUsage` |
+## Build from source
 
-## 从源码构建
-
-安装 [go.mod](go.mod) 指定的 Go 工具链。Mac 通用版需要 macOS、Xcode 命令行工具和系统 SDK。Windows 版可在 Mac 上交叉编译，也可在 Windows 的 Git Bash 中构建。打包脚本使用 Bash，输出位于 dist 目录。
+Install the Go toolchain specified in [go.mod](go.mod). The universal Mac build requires macOS, Xcode command line tools, and the system SDK. Build Windows executables on macOS or with Git Bash on Windows. Packages go to `dist`.
 
 ```sh
 go mod verify
@@ -71,10 +78,10 @@ bash scripts/package.sh macos
 bash scripts/package.sh windows
 ```
 
-[桌面测试](.github/workflows/test.yml)使用临时目录和模拟日志，覆盖首次启动、刷新、日期选择、项目与模型切换、新模型计价和计价明细。测试构建使用独立编译标记，正式应用不包含模拟日志。
+[Desktop checks](.github/workflows/test.yml) use temporary logs to test startup, live refresh, time filters, project and model views, pricing, and both languages. Test data is excluded from release builds.
 
-## 致谢与许可
+## Credits and license
 
-用量计算沿用 [CodexScope v0.1.9](https://github.com/JUk1-GH/CodexScope/tree/v0.1.9) 的累计差值和快照去重逻辑，桌面窗口基于 [Wails](https://github.com/wailsapp/wails)，日历使用 [Cally](https://github.com/WickyNilliams/cally)，Windows 托盘使用 [fyne.io/systray](https://github.com/fyne-io/systray)。
+CodexUsage is an independent project. Its usage calculations adapt the cumulative deltas and snapshot deduplication from [CodexScope v0.1.9](https://github.com/JUk1-GH/CodexScope/tree/v0.1.9). The app uses [Wails](https://github.com/wailsapp/wails), [Cally](https://github.com/WickyNilliams/cally), and [fyne.io/systray](https://github.com/fyne-io/systray).
 
-[MIT 许可](LICENSE) 和 [第三方许可](web/NOTICE.txt)
+[MIT license](LICENSE) and [third-party notices](web/NOTICE.txt)

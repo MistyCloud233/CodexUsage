@@ -34,7 +34,7 @@ h1{font-size:25px;letter-spacing:-.025em;line-height:1.1}
 
 
 
-.sync{gap:5px;margin-right:-10px}
+.sync{gap:5px;margin-right:-10px;flex-shrink:0}
 #stamp{white-space:nowrap;color:var(--muted);font-size:13px}
 .actions button{padding-inline:13px;font-size:14px;border:1px solid var(--line);border-radius:8px;font-weight:500}
 #refresh{width:40px;height:40px;outline:none;border:none;background:none;flex:none}
@@ -328,4 +328,21 @@ calendar-month::part(button):focus-visible,calendar-range::part(button):focus-vi
 #dates.legacy-open{display:block;z-index:5}
 @supports not selector(:popover-open){
   #dates:not(.legacy-open){display:none}
+}
+
+#language{font-size:13px;font-weight:550;color:var(--muted);min-width:36px;border-radius:7px;margin-left:5px}
+#language:hover,#language:focus-visible{color:var(--deep);background:var(--control)}
+.bounds label>b{font-weight:400}
+html[lang=en] #tokenShort::after{margin-left:2px;font-family:inherit;font-size:.75em;font-weight:inherit}
+html[lang=en] .picker{grid-template-columns:142px 352px}
+.charges td{padding-left:12px}
+html[lang=en] .charges th:first-child{white-space:normal}
+@media(min-width:891px) and (max-width:990px){
+  #stamp .stampDay{display:none}
+}
+@media(min-width:871px) and (max-width:1050px){
+  html[lang=en] .fees .metric-heading h2{font-size:14px}
+  html[lang=en] .charges{font-size:13px}
+  html[lang=en] .charges tbody th{max-width:94px;line-height:1.25}
+  html[lang=en] .fees .change .explain{font-size:12px}
 }

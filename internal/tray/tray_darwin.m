@@ -6,7 +6,9 @@ extern void cuQuit(void);
 // Keep the menu bar footprint fixed even when the counter changes units.
 static NSImage *usageIcon(NSString *value) {
     const CGFloat side = 18;
-    NSFont *font = [NSFont fontWithName:@"DINAlternate-Bold" size:8] ?:
+    NSFont *font = [value canBeConvertedToEncoding:NSASCIIStringEncoding] ?
+        [NSFont fontWithName:@"DINAlternate-Bold" size:8] : [NSFont systemFontOfSize:7 weight:NSFontWeightSemibold];
+    font = font ?:
         [NSFont monospacedDigitSystemFontOfSize:8 weight:NSFontWeightSemibold];
     NSDictionary *style = @{NSFontAttributeName: font, NSForegroundColorAttributeName: NSColor.blackColor};
     CGFloat width = [value sizeWithAttributes:style].width;
@@ -34,6 +36,10 @@ static NSImage *usageIcon(NSString *value) {
 @interface CUStatus : NSObject
 @property(nonatomic,strong) NSStatusItem *item;
 @property(nonatomic,strong) NSTextField *number;
+@property(nonatomic,strong) NSTextField *heading;
+@property(nonatomic,strong) NSMenuItem *openItem;
+@property(nonatomic,strong) NSMenuItem *quitItem;
+@property(nonatomic) BOOL chinese;
 @property(nonatomic,copy) NSString *brief;
 @end
 @implementation CUStatus
@@ -44,16 +50,17 @@ static NSImage *usageIcon(NSString *value) {
     NSStatusBarButton *button = self.item.button;
     button.imagePosition = NSImageOnly;
     button.image = usageIcon(@"—");
-    button.accessibilityLabel = @"CodexUsage 今日用量";
+    button.accessibilityLabel = @"CodexUsage today";
     button.toolTip = @"CodexUsage";
     NSMenu *menu = [[NSMenu alloc] initWithTitle:@"CodexUsage"];
     NSView *card = [[NSView alloc] initWithFrame:NSMakeRect(0,0,232,70)];
-    NSTextField *heading = [NSTextField labelWithString:@"今日 Token 用量"];
+    NSTextField *heading = [NSTextField labelWithString:@"Tokens today"];
+    self.heading = heading;
     heading.font = [NSFont systemFontOfSize:12 weight:NSFontWeightMedium];
     heading.textColor = NSColor.secondaryLabelColor;
     heading.frame = NSMakeRect(16,43,200,17);
     [card addSubview:heading];
-    self.number = [NSTextField labelWithString:@"正在读取"];
+    self.number = [NSTextField labelWithString:@"Reading…"];
     self.number.font = [NSFont fontWithName:@"DINAlternate-Bold" size:27] ?:
         [NSFont monospacedDigitSystemFontOfSize:25 weight:NSFontWeightSemibold];
     self.number.frame = NSMakeRect(16,5,202,34);
@@ -62,8 +69,10 @@ static NSImage *usageIcon(NSString *value) {
     summary.view = card;
     [menu addItem:summary];
     [menu addItem:NSMenuItem.separatorItem];
-    [menu addItemWithTitle:@"打开看板" action:@selector(open:) keyEquivalent:@""].target = self;
-    [menu addItemWithTitle:@"退出 CodexUsage" action:@selector(quit:) keyEquivalent:@"q"].target = self;
+    self.openItem = [menu addItemWithTitle:@"Open dashboard" action:@selector(open:) keyEquivalent:@""];
+    self.openItem.target = self;
+    self.quitItem = [menu addItemWithTitle:@"Quit CodexUsage" action:@selector(quit:) keyEquivalent:@"q"];
+    self.quitItem.target = self;
     self.item.menu = menu;
 }
 @end
@@ -75,18 +84,24 @@ void cuInstall(void) {
         [status install];
     });
 }
-void cuSetTotal(const char *value, const char *compact) {
+void cuSetTotal(const char *value, const char *compact, int chinese) {
     @autoreleasepool {
         NSString *text = [NSString stringWithUTF8String:value];
         NSString *shortText = [NSString stringWithUTF8String:compact];
         dispatch_async(dispatch_get_main_queue(), ^{
+            if (status.chinese != chinese) {
+                status.chinese = chinese;
+                status.heading.stringValue = chinese ? @"今日 Token 用量" : @"Tokens today";
+                status.openItem.title = chinese ? @"打开看板" : @"Open dashboard";
+                status.quitItem.title = chinese ? @"退出 CodexUsage" : @"Quit CodexUsage";
+            }
             status.number.stringValue = text;
             NSStatusBarButton *button = status.item.button;
             if (![status.brief isEqualToString:shortText]) {
                 status.brief = shortText;
                 button.image = usageIcon(shortText);
             }
-            button.accessibilityLabel = [@"CodexUsage 今日 Token 用量 " stringByAppendingString:text];
+            button.accessibilityLabel = [NSString stringWithFormat:@"CodexUsage %@ %@", status.heading.stringValue, text];
         });
     }
 }
